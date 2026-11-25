@@ -1,6 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { URL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -72,8 +73,24 @@ function createServer() {
   });
 }
 
-if (require.main === module) {
-  createServer().listen(PORT, HOST, () => console.log(`前提 Demo running at http://localhost:${PORT}/`));
+function getLanAddresses() {
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter(info => info && info.family === 'IPv4' && !info.internal)
+    .map(info => info.address);
 }
 
-module.exports = { buildBrief, createServer, PRESET_QUESTION };
+if (require.main === module) {
+  createServer().listen(PORT, HOST, () => {
+    console.log(`前提 Demo running at http://localhost:${PORT}/`);
+    const lanAddresses = getLanAddresses();
+    if (lanAddresses.length) {
+      console.log('手机请与电脑连接同一 Wi-Fi，并访问：');
+      lanAddresses.forEach(address => console.log(`  http://${address}:${PORT}/`));
+    } else {
+      console.log('未检测到局域网 IPv4 地址；手机访问需要配置公网 HTTPS 地址。');
+    }
+  });
+}
+
+module.exports = { buildBrief, createServer, getLanAddresses, PRESET_QUESTION };

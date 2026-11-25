@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { buildBrief, PRESET_QUESTION } = require('../server/index');
+const { buildBrief, getLanAddresses, PRESET_QUESTION } = require('../server/index');
 
 test('fixed case returns a preset brief', () => {
   const result = buildBrief(PRESET_QUESTION);
@@ -30,5 +30,10 @@ test('demo page has valid inline JavaScript', () => {
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script);
   assert.doesNotThrow(() => new Function(script));
+});
+
+test('LAN address discovery only returns IPv4 address strings', () => {
+  assert.ok(Array.isArray(getLanAddresses()));
+  assert.ok(getLanAddresses().every(address => /^\d{1,3}(\.\d{1,3}){3}$/.test(address)));
 });
 

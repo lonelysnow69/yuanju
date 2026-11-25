@@ -7,7 +7,8 @@ const ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'demo');
 const CASE_FILE = path.join(ROOT, 'data', 'cases', 'lens-selection.json');
 const PORT = Number(process.env.PORT || 4173);
-const HOST = process.env.HOST || '0.0.0.0';
+// Listen on IPv6 unspecified address so localhost works whether it resolves to ::1 or 127.0.0.1.
+const HOST = process.env.HOST || '::';
 const PRESET_QUESTION = '只带一支镜头，怎么选？';
 
 function readCase() {

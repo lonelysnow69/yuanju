@@ -248,6 +248,22 @@
       ]
     };
 
+    function normalizeCase(data) {
+      const sources = data.sources || [];
+      return {
+        ...data,
+        claims: (data.claims || []).map(item => ({
+          ...item,
+          id: String(item.id),
+          filter: item.filter || item.focusId || 'all',
+          statusText: item.statusText || item.statusLabel || item.status,
+          detail: item.detail || item.context || '该断言暂无补充说明。',
+          meta: item.meta || (item.conditions || []).map(condition => [condition.label, condition.value]),
+          link: item.link || sources.find(source => source.id === item.sourceId)?.url || 'https://www.zhihu.com/'
+        }))
+      };
+    }
+
     const claimsEl = document.getElementById('claims');
     const drawer = document.getElementById('drawer');
     const backdrop = document.getElementById('backdrop');
@@ -261,7 +277,7 @@
       try {
         const response = await fetch('/api/cases/lens-selection');
         if (!response.ok) throw new Error('case fetch failed');
-        caseData = await response.json();
+        caseData = normalizeCase(await response.json());
       } catch (error) {
         caseData = fallbackCase;
       }
@@ -309,7 +325,7 @@
           const response = await fetch('/api/brief?question=' + encodeURIComponent(currentQuestion));
           const result = await response.json();
           if (!result.ok) throw result;
-          caseData = result.data; claims = caseData.claims; inlineError.hidden = true; renderClaims();
+          caseData = normalizeCase(result.data); claims = caseData.claims; inlineError.hidden = true; renderClaims();
         } catch (error) {
           const isPreset = /只带一支镜头|旅行.*一支镜头/.test(currentQuestion);
           if (isPreset) {

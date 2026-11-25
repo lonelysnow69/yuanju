@@ -1,0 +1,112 @@
+{
+  "id": "lens-selection",
+  "title": "只带一支镜头，怎么选？",
+  "mode": "PRESET",
+  "modeLabel": "已整理案例",
+  "updatedAt": "2026-11-26",
+  "question": "旅行只带一支镜头，焦段是不是越长越好？",
+  "sourceCount": 2,
+  "sources": [
+    {
+      "id": "zhihu-answer-2056300266",
+      "author": "王波",
+      "title": "旅行季来了，如果只能带一支镜头，你会选择哪个焦段？",
+      "url": "https://www.zhihu.com/tardis/bd/ans/2056300266",
+      "version": "案例整理版"
+    },
+    {
+      "id": "zhihu-answer-2697360049",
+      "author": "思叔",
+      "title": "如果旅行时只能带一支镜头，你会选择哪个焦段？",
+      "url": "https://www.zhihu.com/tardis/bd/ans/2697360049",
+      "version": "案例整理版"
+    }
+  ],
+  "focuses": [
+    { "id": "all", "label": "全部断言" },
+    { "id": "range", "label": "焦段覆盖" },
+    { "id": "weight", "label": "徒步负重" }
+  ],
+  "claims": [
+    {
+      "id": "claim-wang-range",
+      "focusId": "range",
+      "author": "王波",
+      "sourceId": "zhihu-answer-2056300266",
+      "type": "个人统计",
+      "evidenceForm": "个人统计／作者自述",
+      "status": "SUMMARY",
+      "statusLabel": "简报归纳",
+      "title": "在作者摄影初期拍摄的照片中，24–200 mm 覆盖超过九成。",
+      "conditions": [
+        { "label": "对象／样本", "value": "作者自己摄影初期的十几万张照片" },
+        { "label": "指标", "value": "焦段覆盖比例" },
+        { "label": "适用范围", "value": "描述这批照片，不代表所有用户" }
+      ],
+      "quote": "自己摄影初期的十几万张照片，24-200mm 覆盖超过九成。",
+      "context": "这是一项作者对个人早期照片的统计和自述。它可以帮助读者理解样本范围，但不能直接推广成所有旅行者都能达到同一比例。",
+      "location": "回答正文：旅行镜头选择段落",
+      "sourceVersion": "案例整理版"
+    },
+    {
+      "id": "claim-si-range",
+      "focusId": "range",
+      "author": "思叔",
+      "sourceId": "zhihu-answer-2697360049",
+      "type": "建议",
+      "evidenceForm": "作者自述",
+      "status": "QUOTE",
+      "statusLabel": "原文陈述",
+      "title": "50–400 mm 可以兼顾日常携带和更远距离的主体。",
+      "conditions": [
+        { "label": "对象", "value": "回答中讨论的 50–400 mm 镜头" },
+        { "label": "场景", "value": "旅行中只带一支镜头" },
+        { "label": "注意", "value": "不能与另一位答主的镜头条件拼接" }
+      ],
+      "quote": "50-400mm 的范围，对于日常携带和远处主体都能兼顾。",
+      "context": "原句讨论的是思叔回答中的具体镜头。页面保留作者归属和镜头范围，避免把它误读成王波的推荐。",
+      "location": "回答正文：50–400 mm 讨论段落",
+      "sourceVersion": "案例整理版"
+    },
+    {
+      "id": "claim-si-weight",
+      "focusId": "weight",
+      "author": "思叔",
+      "sourceId": "zhihu-answer-2697360049",
+      "type": "可检验陈述",
+      "evidenceForm": "附可核对的数据或方法",
+      "status": "SUMMARY",
+      "statusLabel": "简报归纳",
+      "title": "思叔描述的 50–400 mm 镜头重量超过 1 kg，并认为普通旅行携带偏重。",
+      "conditions": [
+        { "label": "对象", "value": "回答中讨论的 50–400 mm 镜头" },
+        { "label": "数值", "value": "1000 多 g，页面保留原文单位表达" },
+        { "label": "体验", "value": "“偏重”是作者对普通旅行场景的判断" }
+      ],
+      "quote": "1000多g的重量，普通旅行携带会觉得偏重。",
+      "context": "重量和“偏重”拆成同一张证据里的两个层次：前者是作者提供的数值描述，后者是作者体验。页面不把体验标成客观结论。",
+      "location": "回答正文：重量与便携性段落",
+      "sourceVersion": "案例整理版"
+    },
+    {
+      "id": "claim-hike-unstated",
+      "focusId": "weight",
+      "author": "所选资料",
+      "sourceId": null,
+      "type": "待回答事项",
+      "evidenceForm": "资料范围核对",
+      "status": "UNSTATED",
+      "statusLabel": "所选资料未说明",
+      "title": "所选资料未说明“八小时徒步”场景下的真实体验。",
+      "conditions": [
+        { "label": "触发条件", "value": "用户明确关心徒步或八小时体验" },
+        { "label": "资料范围", "value": "本次固定案例的 2 个回答" },
+        { "label": "边界", "value": "不是镜头一定不适合徒步" }
+      ],
+      "quote": "本次实际取得的回答中，没有找到对“八小时徒步体验”的直接说明。",
+      "context": "该缺口只在用户问题确实涉及徒步时出现。普通旅行问题不会自动显示这一项。",
+      "location": "本次固定案例的已取得资料范围",
+      "sourceVersion": "案例整理版"
+    }
+  ]
+}

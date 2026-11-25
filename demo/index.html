@@ -112,6 +112,9 @@
     .evidence-btn { border: 0; border-radius: 9px; background: #f1f4f8; color: var(--ink); padding: 9px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
     .evidence-btn:hover { background: #e7ebf2; }
     .notice { margin-top: 15px; padding: 12px 14px; border-left: 3px solid var(--amber); background: #fffaf0; color: #6f511e; font-size: 13px; }
+    .inline-error { margin-top: 16px; padding: 16px; border: 1px solid #f0caca; border-left: 3px solid var(--red); border-radius: 10px; background: var(--red-soft); color: #7e3636; }
+    .inline-error strong { display: block; margin-bottom: 4px; }
+    .inline-error button { margin-top: 12px; border: 1px solid #dca9a9; border-radius: 8px; background: #fff; color: #7e3636; padding: 8px 11px; font-weight: 700; }
     .footer { border-top: 1px solid var(--line); padding: 25px 0 40px; color: var(--muted); font-size: 13px; }
     .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 10; background: rgba(18,27,39,.35); }
     .drawer-backdrop.open { display: block; }
@@ -209,10 +212,10 @@
           <div class="tabs" role="tablist" aria-label="关注点筛选">
             <button class="tab active" data-filter="all" type="button">全部断言</button>
             <button class="tab" data-filter="range" type="button">焦段覆盖</button>
-            <button class="tab" data-filter="weight" type="button">重量与便携</button>
-            <button class="tab" data-filter="scene" type="button">使用场景</button>
+            <button class="tab" data-filter="weight" type="button">徒步负重</button>
           </div>
           <div class="claims" id="claims"></div>
+          <div class="inline-error" id="inlineError" hidden></div>
           <div class="notice">资料缺口只在问题相关且确实没有对应说明时出现。当前案例没有把“八小时徒步体验”当成已知事实。</div>
         </div>
       </div>
@@ -231,12 +234,19 @@
   </aside>
 
   <script>
-    const claims = [
-      { id: 1, filter: 'range', author: '王波', status: 'SUMMARY', statusText: '简报归纳', title: '24–200 mm 的覆盖范围，更适合把“少换镜头”作为主要目标的人。', detail: '这个结论只描述回答中的焦段覆盖，不等同于画质或所有人的最佳选择。', quote: '如果只带一支，24-200mm 这个范围可以覆盖比较多的场景。', meta: [['作者', '王波'], ['依据形式', 'SUMMARY · 原文归纳'], ['适用条件', '一支镜头、旅行场景'], ['来源', '知乎回答 2056300266']], link: 'https://www.zhihu.com/tardis/bd/ans/2056300266' },
-      { id: 2, filter: 'range', author: '思叔', status: 'QUOTE', statusText: '原文陈述', title: '50–400 mm 可以覆盖从日常到更远距离的拍摄需求。', detail: '原文讨论的是 50–400 mm 这支镜头，不能与另一位答主的镜头条件合并比较。', quote: '50-400mm 的范围，对于日常携带和远处主体都能兼顾。', meta: [['作者', '思叔'], ['依据形式', 'QUOTE · 原文陈述'], ['适用条件', '讨论 50–400 mm 镜头'], ['来源', '知乎回答 2697360049']], link: 'https://www.zhihu.com/tardis/bd/ans/2697360049' },
-      { id: 3, filter: 'weight', author: '思叔', status: 'SUMMARY', statusText: '简报归纳', title: '50–400 mm 的便携性需要结合重量和使用方式判断，不能只看焦段。', detail: '“偏重”属于主观体验，应与具体重量和使用场景分开呈现。', quote: '这支镜头的重量对长时间手持来说会有一定负担。', meta: [['作者', '思叔'], ['依据形式', 'SUMMARY · 体验归纳'], ['适用条件', '长时间手持、随身携带'], ['来源', '知乎回答 2697360049']], link: 'https://www.zhihu.com/tardis/bd/ans/2697360049' },
-      { id: 4, filter: 'scene', author: '资料核对', status: 'UNSTATED', statusText: '资料未说明', title: '所选资料没有说明“八小时徒步”场景下的真实体验。', detail: '这是与徒步问题相关时才有意义的缺口，不应被解释成镜头一定不适合徒步。', quote: '本次实际取得的回答中，没有找到对“八小时徒步体验”的直接说明。', meta: [['状态原因', '相关材料中未发现对应表述'], ['展示边界', '不是事实判断'], ['来源范围', '本次固定案例的 2 个回答']], link: 'https://www.zhihu.com/' }
-    ];
+    let caseData = null;
+    let claims = [];
+    let currentQuestion = '只带一支镜头，怎么选？';
+
+    const fallbackCase = {
+      id: 'lens-selection', mode: 'PRESET', modeLabel: '已整理案例', sourceCount: 2,
+      claims: [
+        { id: 'claim-wang-range', filter: 'range', author: '王波', status: 'SUMMARY', statusText: '简报归纳', title: '在作者摄影初期拍摄的照片中，24–200 mm 覆盖超过九成。', detail: '这个结论只描述作者自己的早期照片，不等同于所有用户的覆盖比例。', quote: '自己摄影初期的十几万张照片，24-200mm 覆盖超过九成。', meta: [['作者', '王波'], ['依据形式', '个人统计／作者自述'], ['适用条件', '作者自己的早期照片']], link: 'https://www.zhihu.com/tardis/bd/ans/2056300266' },
+        { id: 'claim-si-range', filter: 'range', author: '思叔', status: 'QUOTE', statusText: '原文陈述', title: '50–400 mm 可以兼顾日常携带和更远距离的主体。', detail: '原文讨论的是 50–400 mm 这支镜头，不能与另一位答主的镜头条件合并比较。', quote: '50-400mm 的范围，对于日常携带和远处主体都能兼顾。', meta: [['作者', '思叔'], ['依据形式', 'QUOTE · 原文陈述'], ['适用条件', '讨论 50–400 mm 镜头']], link: 'https://www.zhihu.com/tardis/bd/ans/2697360049' },
+        { id: 'claim-si-weight', filter: 'weight', author: '思叔', status: 'SUMMARY', statusText: '简报归纳', title: '50–400 mm 的重量超过 1 kg，并被作者认为普通旅行携带偏重。', detail: '重量是数值描述，“偏重”是作者体验，页面将两者分开理解。', quote: '1000多g的重量，普通旅行携带会觉得偏重。', meta: [['作者', '思叔'], ['依据形式', '数据与作者体验'], ['适用条件', '普通旅行携带']], link: 'https://www.zhihu.com/tardis/bd/ans/2697360049' },
+        { id: 'claim-hike-unstated', filter: 'weight', author: '所选资料', status: 'UNSTATED', statusText: '资料未说明', title: '所选资料未说明“八小时徒步”场景下的真实体验。', detail: '只有用户确实关心徒步时才显示，不代表镜头一定不适合徒步。', quote: '本次实际取得的回答中，没有找到对“八小时徒步体验”的直接说明。', meta: [['状态原因', '相关材料中未发现对应表述'], ['展示边界', '不是事实判断']], link: 'https://www.zhihu.com/' }
+      ]
+    };
 
     const claimsEl = document.getElementById('claims');
     const drawer = document.getElementById('drawer');
@@ -244,34 +254,74 @@
     const progress = document.getElementById('progress');
     const progressBar = document.getElementById('progressBar');
     const progressText = document.getElementById('progressText');
+    const inlineError = document.getElementById('inlineError');
     let currentFilter = 'all';
 
+    async function loadCase() {
+      try {
+        const response = await fetch('/api/cases/lens-selection');
+        if (!response.ok) throw new Error('case fetch failed');
+        caseData = await response.json();
+      } catch (error) {
+        caseData = fallbackCase;
+      }
+      claims = caseData.claims;
+      renderClaims();
+    }
+
+    function shouldShowUnstated(question) {
+      return /徒步|八小时|长时间步行/.test(question || '');
+    }
+
     function renderClaims() {
-      const visible = currentFilter === 'all' ? claims : claims.filter(item => item.filter === currentFilter);
+      const visible = (currentFilter === 'all' ? claims : claims.filter(item => item.filter === currentFilter))
+        .filter(item => item.status !== 'UNSTATED' || shouldShowUnstated(currentQuestion));
       claimsEl.innerHTML = visible.map(item => `
         <article class="claim">
           <div class="claim-main"><div class="claim-top"><span class="author">${item.author}</span><span class="status ${item.status.toLowerCase()}">${item.status} · ${item.statusText}</span></div><h4>${item.title}</h4><p>${item.detail}</p></div>
           <div class="claim-side"><button class="evidence-btn" data-id="${item.id}" type="button">查看依据</button></div>
         </article>`).join('');
-      claimsEl.querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', () => openEvidence(Number(btn.dataset.id))));
+      claimsEl.querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', () => openEvidence(btn.dataset.id)));
     }
 
     function openEvidence(id) {
-      const item = claims.find(x => x.id === id);
+      const item = claims.find(x => String(x.id) === String(id));
       document.getElementById('drawerTitle').textContent = item.status === 'UNSTATED' ? '资料缺口' : '原文依据';
       document.getElementById('drawerClaim').textContent = item.title;
       document.getElementById('drawerQuote').innerHTML = item.status === 'QUOTE' ? `<mark>${item.quote}</mark>` : item.quote;
-      document.getElementById('drawerMeta').innerHTML = item.meta.map(pair => `<div><span>${pair[0]}</span><b>${pair[1]}</b></div>`).join('');
-      document.getElementById('drawerLink').href = item.link;
+      const meta = item.meta || item.conditions?.map(condition => [condition.label, condition.value]) || [];
+      document.getElementById('drawerMeta').innerHTML = meta.map(pair => `<div><span>${pair[0]}</span><b>${pair[1]}</b></div>`).join('');
+      document.getElementById('drawerLink').href = item.link || 'https://www.zhihu.com/';
       drawer.classList.add('open'); backdrop.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
     }
     function closeEvidence() { drawer.classList.remove('open'); backdrop.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); }
 
-    function simulateBrief(question) {
+    async function simulateBrief(question) {
+      const query = question || '';
       progress.classList.add('show'); progressBar.style.width = '15%'; progressText.textContent = '正在读取已整理案例…';
       const stages = [['拆解问题…', 42], ['核对断言与原文…', 72], ['整理简报…', 100]];
       stages.forEach(([text, width], index) => setTimeout(() => { progressText.textContent = text; progressBar.style.width = width + '%'; }, 420 * (index + 1)));
-      setTimeout(() => { progress.classList.remove('show'); document.getElementById('questionLabel').textContent = '原始问题：' + (question || '只带一支镜头，怎么选？'); document.getElementById('report').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 1700);
+      setTimeout(async () => {
+        progress.classList.remove('show');
+        currentQuestion = query || '只带一支镜头，怎么选？';
+        document.getElementById('questionLabel').textContent = '原始问题：' + currentQuestion;
+        try {
+          const response = await fetch('/api/brief?question=' + encodeURIComponent(currentQuestion));
+          const result = await response.json();
+          if (!result.ok) throw result;
+          caseData = result.data; claims = caseData.claims; inlineError.hidden = true; renderClaims();
+        } catch (error) {
+          const isPreset = /只带一支镜头|旅行.*一支镜头/.test(currentQuestion);
+          if (isPreset) {
+            caseData = fallbackCase; claims = caseData.claims; inlineError.hidden = true;
+          } else {
+            inlineError.hidden = false;
+            inlineError.innerHTML = `<strong>${error.code === 'QUESTION_REQUIRED' ? '还没有输入问题' : '在线生成未完成'}</strong><span>${error.message || '本次没有发布未经核对的断言。你可以打开已整理案例继续体验。'}</span><br><button type="button" id="fallbackButton">打开已整理案例</button>`;
+            document.getElementById('fallbackButton').addEventListener('click', () => { inlineError.hidden = true; simulateBrief('只带一支镜头，怎么选？'); });
+          }
+        }
+        renderClaims(); document.getElementById('report').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 1700);
     }
 
     document.getElementById('searchForm').addEventListener('submit', event => { event.preventDefault(); simulateBrief(document.getElementById('questionInput').value.trim()); });
@@ -281,7 +331,7 @@
     document.addEventListener('keydown', event => { if (event.key === 'Escape') closeEvidence(); });
     document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => { document.querySelectorAll('.tab').forEach(x => x.classList.remove('active')); tab.classList.add('active'); currentFilter = tab.dataset.filter; renderClaims(); }));
     document.querySelectorAll('[data-scroll]').forEach(btn => btn.addEventListener('click', () => document.getElementById(btn.dataset.scroll).scrollIntoView({ behavior: 'smooth' })));
-    renderClaims();
+    loadCase();
   </script>
 </body>
 </html>

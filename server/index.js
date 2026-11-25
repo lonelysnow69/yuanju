@@ -1,0 +1,78 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { URL } = require('node:url');
+
+const ROOT = path.resolve(__dirname, '..');
+const PUBLIC_DIR = path.join(ROOT, 'demo');
+const CASE_FILE = path.join(ROOT, 'data', 'cases', 'lens-selection.json');
+const PORT = Number(process.env.PORT || 4173);
+const HOST = process.env.HOST || '0.0.0.0';
+const PRESET_QUESTION = '只带一支镜头，怎么选？';
+
+function readCase() {
+  return JSON.parse(fs.readFileSync(CASE_FILE, 'utf8'));
+}
+
+function sendJson(res, status, body) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(payload)
+  });
+  res.end(payload);
+}
+
+function sendText(res, status, body, contentType) {
+  res.writeHead(status, { 'Content-Type': contentType, 'Content-Length': Buffer.byteLength(body) });
+  res.end(body);
+}
+
+function normalized(value) {
+  return String(value || '').trim().replace(/[？?。！!]/g, '').replace(/\s+/g, '');
+}
+
+function buildBrief(question) {
+  const caseData = readCase();
+  const requested = String(question || '').trim();
+  if (!requested) {
+    return { ok: false, mode: 'ERROR', code: 'QUESTION_REQUIRED', message: '请输入问题或打开已整理案例。' };
+  }
+  if (normalized(requested) !== normalized(PRESET_QUESTION) && normalized(requested) !== normalized(caseData.question)) {
+    return {
+      ok: false,
+      mode: 'ONLINE',
+      code: 'ONLINE_NOT_CONFIGURED',
+      message: '在线生成尚未配置知乎授权与 Agent 能力，本次未发布任何未经核对的断言。',
+      fallback: { caseId: caseData.id, label: '打开已整理案例' }
+    };
+  }
+  return { ok: true, mode: 'PRESET', data: caseData };
+}
+
+function mimeFor(file) {
+  return file.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8';
+}
+
+function createServer() {
+  return http.createServer((req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true, service: 'qian-ti-mvp' });
+    if (url.pathname === '/api/cases/lens-selection') return sendJson(res, 200, readCase());
+    if (url.pathname === '/api/brief' && req.method === 'GET') return sendJson(res, 200, buildBrief(url.searchParams.get('question')));
+    if (url.pathname === '/api/brief' && req.method !== 'GET') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
+
+    const requested = url.pathname === '/' ? '/index.html' : url.pathname;
+    const safePath = path.normalize(path.join(PUBLIC_DIR, requested));
+    if (!safePath.startsWith(PUBLIC_DIR)) return sendText(res, 403, 'Forbidden', 'text/plain; charset=utf-8');
+    if (!fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) return sendText(res, 404, 'Not found', 'text/plain; charset=utf-8');
+    return sendText(res, 200, fs.readFileSync(safePath), mimeFor(safePath));
+  });
+}
+
+if (require.main === module) {
+  createServer().listen(PORT, HOST, () => console.log(`前提 Demo running at http://localhost:${PORT}/`));
+}
+
+module.exports = { buildBrief, createServer, PRESET_QUESTION };

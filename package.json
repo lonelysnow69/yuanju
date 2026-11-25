@@ -1,0 +1,10 @@
+{
+  "name": "qian-ti-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "前提：可核对的知乎知识简报 MVP",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test"
+  }
+}

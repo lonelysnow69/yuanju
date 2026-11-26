@@ -1,0 +1,109 @@
+{
+  "id": "safe-listening",
+  "title": "降噪耳机，真的能保护听力吗？",
+  "shortTitle": "耳机与听力",
+  "category": "健康科技",
+  "mode": "PRESET",
+  "modeLabel": "已整理案例",
+  "updatedAt": "2026-11-26",
+  "question": "降噪耳机，真的能保护听力吗？",
+  "sourceCount": 3,
+  "sources": [
+    {
+      "id": "zhihu-q45-review",
+      "author": "TDS Audio",
+      "provider": "知乎",
+      "title": "声阔 Space Q45 头戴式降噪耳机主观体验",
+      "url": "https://www.zhihu.com/tardis/bd/art/559470156",
+      "version": "知乎文章整理版"
+    },
+    {
+      "id": "zhihu-anc-hearing",
+      "author": "知乎答主",
+      "provider": "知乎",
+      "title": "长期使用主动降噪耳机是否会影响听力？",
+      "url": "https://www.zhihu.com/tardis/bd/ans/3593379924",
+      "version": "2024-08-14 编辑版"
+    },
+    {
+      "id": "who-safe-listening",
+      "author": "World Health Organization",
+      "provider": "WHO · 交叉核对",
+      "title": "Deafness and hearing loss: Safe listening",
+      "url": "https://www.who.int/news-room/questions-and-answers/item/deafness-and-hearing-loss-safe-listening",
+      "version": "2026-11-26 访问版"
+    }
+  ],
+  "focuses": [
+    { "id": "all", "label": "全部断言" },
+    { "id": "exposure", "label": "音量与时长" },
+    { "id": "anc", "label": "降噪作用" }
+  ],
+  "relatedQuestions": [
+    { "question": "音量百分比和实际分贝是一回事吗？", "note": "设备、耳机与内容都会影响实际声压" },
+    { "question": "通勤环境里为什么更容易把音量调高？", "note": "把环境噪声加入判断" },
+    { "question": "耳朵出现鸣响后应该继续观察吗？", "note": "识别需要停止暴露和就医的信号" }
+  ],
+  "claims": [
+    {
+      "id": "claim-zhihu-volume-monitor",
+      "focusId": "anc",
+      "author": "TDS Audio",
+      "sourceId": "zhihu-q45-review",
+      "type": "产品体验",
+      "evidenceForm": "知乎测评文章",
+      "status": "QUOTE",
+      "statusLabel": "原文陈述",
+      "title": "该测评提到，Q45 可显示实时播放音量并设置高音量限制。",
+      "conditions": [
+        { "label": "对象", "value": "测评中的声阔 Space Q45 与配套 App" },
+        { "label": "功能", "value": "播放音量识别与高音量限制" },
+        { "label": "边界", "value": "单一产品功能不代表所有降噪耳机都具备保护能力" }
+      ],
+      "quote": "识别实时的播放音量，也可以进行高音量限制。",
+      "context": "这里真正与安全相关的是监测和限制实际播放音量，而不是“降噪”三个字本身。",
+      "location": "文章正文：Soundcore App 与听力保护功能",
+      "sourceVersion": "知乎文章整理版"
+    },
+    {
+      "id": "claim-zhihu-long-use",
+      "focusId": "exposure",
+      "author": "知乎答主",
+      "sourceId": "zhihu-anc-hearing",
+      "type": "健康科普回答",
+      "evidenceForm": "知乎回答",
+      "status": "SUMMARY",
+      "statusLabel": "简报归纳",
+      "title": "该回答把长期佩戴、音量过高与耳道刺激分成不同风险。",
+      "conditions": [
+        { "label": "对象", "value": "长期使用耳机的日常场景" },
+        { "label": "变量", "value": "音量、连续时长、佩戴方式与清洁" },
+        { "label": "边界", "value": "回答后半含产品推广，简报仅取前段通用建议" }
+      ],
+      "quote": "不要为了追求清晰度不断调高耳机音量。",
+      "context": "页面主动标出来源中存在推广内容，避免把整篇回答当成同等可靠的医学证据。",
+      "location": "回答正文：如何正确佩戴耳机",
+      "sourceVersion": "2024-08-14 编辑版"
+    },
+    {
+      "id": "claim-who-dose",
+      "focusId": "exposure",
+      "author": "WHO",
+      "sourceId": "who-safe-listening",
+      "type": "交叉核对",
+      "evidenceForm": "官方安全聆听建议",
+      "status": "SUMMARY",
+      "statusLabel": "简报归纳",
+      "title": "WHO 的量化示例显示，音量升高时，可安全聆听的累计时长会快速缩短。",
+      "conditions": [
+        { "label": "示例", "value": "80 dB 约 40 小时/周，90 dB 约 4 小时/周" },
+        { "label": "核心变量", "value": "声音强度与累计时间" },
+        { "label": "作用", "value": "用于核对知乎回答中的音量与时长建议" }
+      ],
+      "quote": "At 80dB, one can listen safely for up to 40 hours a week.",
+      "context": "权威资料用于交叉核对，不替代知乎案例本身；它帮助把“少听一点”变成音量与时长的共同判断。",
+      "location": "How long can I listen to music?",
+      "sourceVersion": "2026-11-26 访问版"
+    }
+  ]
+}

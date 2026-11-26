@@ -1,6 +1,8 @@
 {
   "id": "lens-selection",
   "title": "只带一支镜头，怎么选？",
+  "shortTitle": "旅行镜头",
+  "category": "摄影器材",
   "mode": "PRESET",
   "modeLabel": "已整理案例",
   "updatedAt": "2026-11-26",
@@ -10,6 +12,7 @@
     {
       "id": "zhihu-answer-2056300266",
       "author": "王波",
+      "provider": "知乎",
       "title": "旅行季来了，如果只能带一支镜头，你会选择哪个焦段？",
       "url": "https://www.zhihu.com/tardis/bd/ans/2056300266",
       "version": "案例整理版"
@@ -17,6 +20,7 @@
     {
       "id": "zhihu-answer-2697360049",
       "author": "思叔",
+      "provider": "知乎",
       "title": "如果旅行时只能带一支镜头，你会选择哪个焦段？",
       "url": "https://www.zhihu.com/tardis/bd/ans/2697360049",
       "version": "案例整理版"
@@ -26,6 +30,11 @@
     { "id": "all", "label": "全部断言" },
     { "id": "range", "label": "焦段覆盖" },
     { "id": "weight", "label": "徒步负重" }
+  ],
+  "relatedQuestions": [
+    { "question": "长焦覆盖更多，为什么不一定更适合旅行？", "note": "继续比较重量、体积与实际题材" },
+    { "question": "城市漫步和八小时徒步，镜头选择会一样吗？", "note": "把携带时长加入适用场景" },
+    { "question": "个人照片统计能代表所有摄影者吗？", "note": "检查样本能否外推" }
   ],
   "claims": [
     {

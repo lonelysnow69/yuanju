@@ -1,0 +1,109 @@
+{
+  "id": "caffeine-sleep",
+  "title": "下午喝咖啡，晚上一定会睡不好吗？",
+  "shortTitle": "咖啡与睡眠",
+  "category": "生活健康",
+  "mode": "PRESET",
+  "modeLabel": "已整理案例",
+  "updatedAt": "2026-11-26",
+  "question": "下午喝咖啡，晚上一定会睡不好吗？",
+  "sourceCount": 3,
+  "sources": [
+    {
+      "id": "zhihu-cold-brew",
+      "author": "知乎作者",
+      "provider": "知乎",
+      "title": "健身角度看知乎知物之冷萃黑咖啡",
+      "url": "https://www.zhihu.com/tardis/bd/art/634653706",
+      "version": "2023-06-05 编辑版"
+    },
+    {
+      "id": "zhihu-caffeine-alertness",
+      "author": "槽点满满的老K",
+      "provider": "知乎",
+      "title": "一天中什么时候喝咖啡最能提神？",
+      "url": "https://www.zhihu.com/en/answer/1422001486",
+      "version": "2021-03-23 编辑版"
+    },
+    {
+      "id": "jcsm-caffeine-sleep",
+      "author": "Drake 等",
+      "provider": "JCSM · 交叉核对",
+      "title": "Caffeine Effects on Sleep Taken 0, 3, or 6 Hours before Going to Bed",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3805807/",
+      "version": "2013 年研究全文"
+    }
+  ],
+  "focuses": [
+    { "id": "all", "label": "全部断言" },
+    { "id": "timing", "label": "时间影响" },
+    { "id": "dose", "label": "剂量与个体" }
+  ],
+  "relatedQuestions": [
+    { "question": "为什么不能只用“下午几点”判断？", "note": "还需要剂量、入睡时间与个体敏感度" },
+    { "question": "低因咖啡也需要计算咖啡因吗？", "note": "关注实际摄入量，而不是饮品名字" },
+    { "question": "睡不好时，怎样记录自己的咖啡因反应？", "note": "建立个人时间、剂量与睡眠日志" }
+  ],
+  "claims": [
+    {
+      "id": "claim-zhihu-caffeine-timing",
+      "focusId": "timing",
+      "author": "知乎作者",
+      "sourceId": "zhihu-cold-brew",
+      "type": "资料整理与个人体验",
+      "evidenceForm": "知乎文章",
+      "status": "SUMMARY",
+      "statusLabel": "简报归纳",
+      "title": "该文建议把咖啡因剂量、代谢时间与自己的睡眠时间一起考虑。",
+      "conditions": [
+        { "label": "文章场景", "value": "冷萃咖啡测评与健身前咖啡因使用" },
+        { "label": "提到变量", "value": "摄入量、半衰期、健身与睡眠时间" },
+        { "label": "边界", "value": "个人测评中的建议不等于临床个体结论" }
+      ],
+      "quote": "综合考虑自己的健身和睡眠时间，选择合适的饮用时间。",
+      "context": "“下午喝”过于笼统；文章实际讨论的是咖啡因含量、身体反应与距离睡眠的时间。",
+      "location": "文章末尾：分量与时间建议",
+      "sourceVersion": "2023-06-05 编辑版"
+    },
+    {
+      "id": "claim-zhihu-individual",
+      "focusId": "dose",
+      "author": "槽点满满的老K",
+      "sourceId": "zhihu-caffeine-alertness",
+      "type": "科普回答",
+      "evidenceForm": "知乎回答",
+      "status": "QUOTE",
+      "statusLabel": "原文陈述",
+      "title": "答主指出，咖啡因半衰期与敏感度存在明显个体差异。",
+      "conditions": [
+        { "label": "对象", "value": "回答讨论的健康成年人提神场景" },
+        { "label": "变量", "value": "半衰期、急性与长期耐受、个人敏感度" },
+        { "label": "边界", "value": "回答中的区间仍不能替代个人观察或医疗建议" }
+      ],
+      "quote": "对咖啡因的敏感性存在显著个体差异。",
+      "context": "这条回答提醒页面不要给出所有人通用的“下午几点后不能喝”，而要保留个体敏感度这一前提。",
+      "location": "回答正文：代谢与个体敏感度",
+      "sourceVersion": "2021-03-23 编辑版"
+    },
+    {
+      "id": "claim-caffeine-six-hours",
+      "focusId": "timing",
+      "author": "Drake 等",
+      "sourceId": "jcsm-caffeine-sleep",
+      "type": "交叉核对",
+      "evidenceForm": "随机双盲安慰剂对照研究",
+      "status": "SUMMARY",
+      "statusLabel": "简报归纳",
+      "title": "研究交叉核对显示，400 mg 咖啡因在睡前 6 小时摄入仍可能显著干扰睡眠。",
+      "conditions": [
+        { "label": "剂量", "value": "固定 400 mg 咖啡因" },
+        { "label": "时间", "value": "习惯入睡前 0、3 或 6 小时" },
+        { "label": "边界", "value": "不能直接外推到所有较低剂量与所有个体" }
+      ],
+      "quote": "Caffeine 6 hours before bedtime can disrupt sleep.",
+      "context": "论文用于核对知乎回答中的时间判断；它支持保持谨慎，但没有证明每一杯、每个人都会得到相同结果。",
+      "location": "Abstract: Results and Conclusion",
+      "sourceVersion": "2013 年研究全文"
+    }
+  ]
+}

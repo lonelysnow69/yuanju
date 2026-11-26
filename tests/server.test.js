@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildBrief, getLanAddresses, mimeFor, PRESET_QUESTION } = require('../server/index');
+const { buildBrief, getLanAddresses, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
 
 test('fixed case returns a preset brief', () => {
   const result = buildBrief(PRESET_QUESTION);
@@ -10,6 +10,20 @@ test('fixed case returns a preset brief', () => {
   assert.equal(result.mode, 'PRESET');
   assert.equal(result.data.id, 'lens-selection');
   assert.equal(result.data.claims.length, 4);
+});
+
+test('case library exposes four distinct briefs with mostly Zhihu sources', () => {
+  const cases = readCases();
+  assert.equal(cases.length, 4);
+  assert.equal(new Set(cases.map(item => item.id)).size, 4);
+  assert.ok(cases.every(item => item.relatedQuestions.length === 3));
+  assert.ok(cases.slice(1).every(item => item.sources.filter(source => source.provider === '知乎').length >= 2));
+});
+
+test('a related question resolves to its parent preset case', () => {
+  const result = buildBrief('充到 80% 和充到 100%，该怎么选？');
+  assert.equal(result.ok, true);
+  assert.equal(result.data.id, 'battery-charging');
 });
 
 test('empty question returns a user-facing validation error', () => {

@@ -1,0 +1,109 @@
+{
+  "id": "battery-charging",
+  "title": "手机整夜充电，会伤电池吗？",
+  "shortTitle": "手机充电",
+  "category": "数码常识",
+  "mode": "PRESET",
+  "modeLabel": "已整理案例",
+  "updatedAt": "2026-11-26",
+  "question": "手机整夜充电，会伤电池吗？",
+  "sourceCount": 3,
+  "sources": [
+    {
+      "id": "zhihu-iphone-80",
+      "author": "知乎答主",
+      "provider": "知乎",
+      "title": "iPhone 充电到 80% 就不动了，是什么原因？",
+      "url": "https://www.zhihu.com/tardis/bd/ans/2794067246",
+      "version": "2022-12-09 编辑版"
+    },
+    {
+      "id": "zhihu-fast-charge",
+      "author": "知乎答主",
+      "provider": "知乎",
+      "title": "iPhone 13 用 20W 快充很伤电池吗？",
+      "url": "https://www.zhihu.com/tardis/bd/ans/2275775472",
+      "version": "知乎回答整理版"
+    },
+    {
+      "id": "apple-battery-maintenance",
+      "author": "Apple Support",
+      "provider": "Apple · 交叉核对",
+      "title": "Charge and maintain your iPhone battery",
+      "url": "https://support.apple.com/en-ie/105105",
+      "version": "2025-04-08 发布版"
+    }
+  ],
+  "focuses": [
+    { "id": "all", "label": "全部断言" },
+    { "id": "overnight", "label": "整夜充电" },
+    { "id": "limit", "label": "充电上限" }
+  ],
+  "relatedQuestions": [
+    { "question": "充到 80% 和充到 100%，该怎么选？", "note": "取决于当天续航需求与长期目标" },
+    { "question": "边充边用真正需要担心的是什么？", "note": "把温度与使用负载单独核对" },
+    { "question": "不同品牌的电池保护策略一样吗？", "note": "避免把 iPhone 规则套到所有手机" }
+  ],
+  "claims": [
+    {
+      "id": "claim-zhihu-optimized",
+      "focusId": "overnight",
+      "author": "知乎答主",
+      "sourceId": "zhihu-iphone-80",
+      "type": "使用经验与机制说明",
+      "evidenceForm": "知乎回答",
+      "status": "QUOTE",
+      "statusLabel": "原文陈述",
+      "title": "充到 80% 后停住，可能是充电变慢，也可能是优化充电在起作用。",
+      "conditions": [
+        { "label": "对象", "value": "回答讨论的 iPhone 12 与 MagSafe 场景" },
+        { "label": "现象", "value": "电量在 80% 附近增长变慢或暂停" },
+        { "label": "边界", "value": "答主给出的是两种排查方向，不是远程故障诊断" }
+      ],
+      "quote": "优化电池充电会在充到 80% 以上暂停。",
+      "context": "回答先区分“80% 后充得更慢”和“系统主动暂停”两种情况，避免把同一个表象直接判断成电池故障。",
+      "location": "回答正文：80% 停充的两种可能",
+      "sourceVersion": "2022-12-09 编辑版"
+    },
+    {
+      "id": "claim-zhihu-routine",
+      "focusId": "overnight",
+      "author": "知乎答主",
+      "sourceId": "zhihu-fast-charge",
+      "type": "经验建议",
+      "evidenceForm": "知乎回答",
+      "status": "SUMMARY",
+      "statusLabel": "简报归纳",
+      "title": "答主把优化充电是否生效，与作息是否稳定联系在一起。",
+      "conditions": [
+        { "label": "对象", "value": "开启优化电池充电的 iPhone" },
+        { "label": "场景", "value": "夜间连接电源、作息较规律" },
+        { "label": "边界", "value": "个人经验不能替代具体机型的官方功能说明" }
+      ],
+      "quote": "它会在你起床前给你充满，前提是作息正常。",
+      "context": "这条经验解释了为什么同一功能并非每晚都表现一致，也提示应先确认设置和使用习惯。",
+      "location": "回答正文：优化电池功能段落",
+      "sourceVersion": "知乎回答整理版"
+    },
+    {
+      "id": "claim-apple-crosscheck",
+      "focusId": "limit",
+      "author": "Apple Support",
+      "sourceId": "apple-battery-maintenance",
+      "type": "交叉核对",
+      "evidenceForm": "官方支持文档",
+      "status": "SUMMARY",
+      "statusLabel": "简报归纳",
+      "title": "Apple 官方说明支持整夜连接，但同时强调减少满电停留时间和避免高温。",
+      "conditions": [
+        { "label": "对象", "value": "Apple iPhone" },
+        { "label": "作用", "value": "系统自动管理充满后的充电与优化充电" },
+        { "label": "边界", "value": "官方说明用于校验知乎经验，不外推到所有品牌" }
+      ],
+      "quote": "You can charge your iPhone every night.",
+      "context": "交叉核对没有简单得出“过夜绝对无影响”，而是把系统保护、温度和满电停留拆成不同变量。",
+      "location": "How charging affects your battery",
+      "sourceVersion": "2025-04-08 发布版"
+    }
+  ]
+}

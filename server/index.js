@@ -6,14 +6,19 @@ const { URL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'dist');
-const CASE_FILE = path.join(ROOT, 'data', 'cases', 'lens-selection.json');
+const CASE_DIR = path.join(ROOT, 'data', 'cases');
+const CASE_FILES = ['lens-selection.json', 'battery-charging.json', 'caffeine-sleep.json', 'safe-listening.json'];
 const PORT = Number(process.env.PORT || 4173);
 // Listen on IPv6 unspecified address so localhost works whether it resolves to ::1 or 127.0.0.1.
 const HOST = process.env.HOST || '::';
 const PRESET_QUESTION = '只带一支镜头，怎么选？';
 
-function readCase() {
-  return JSON.parse(fs.readFileSync(CASE_FILE, 'utf8'));
+function readCases() {
+  return CASE_FILES.map(file => JSON.parse(fs.readFileSync(path.join(CASE_DIR, file), 'utf8')));
+}
+
+function readCase(caseId = 'lens-selection') {
+  return readCases().find(item => item.id === caseId) || null;
 }
 
 function sendJson(res, status, body) {
@@ -36,18 +41,20 @@ function normalized(value) {
 }
 
 function buildBrief(question) {
-  const caseData = readCase();
+  const cases = readCases();
   const requested = String(question || '').trim();
   if (!requested) {
     return { ok: false, mode: 'ERROR', code: 'QUESTION_REQUIRED', message: '请输入问题或打开已整理案例。' };
   }
-  if (normalized(requested) !== normalized(PRESET_QUESTION) && normalized(requested) !== normalized(caseData.question)) {
+  const caseData = cases.find(item => [item.question, item.title, ...(item.relatedQuestions || []).map(entry => entry.question)]
+    .some(candidate => normalized(candidate) === normalized(requested)));
+  if (!caseData) {
     return {
       ok: false,
       mode: 'ONLINE',
       code: 'ONLINE_NOT_CONFIGURED',
       message: '在线生成尚未配置知乎授权与 Agent 能力，本次未发布任何未经核对的断言。',
-      fallback: { caseId: caseData.id, label: '打开已整理案例' }
+      fallback: { caseId: cases[0].id, label: '打开已整理案例' }
     };
   }
   return { ok: true, mode: 'PRESET', data: caseData };
@@ -77,7 +84,12 @@ function createServer() {
   return http.createServer((req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true, service: 'qian-ti-mvp' });
+    if (url.pathname === '/api/cases') return sendJson(res, 200, readCases());
     if (url.pathname === '/api/cases/lens-selection') return sendJson(res, 200, readCase());
+    if (url.pathname.startsWith('/api/cases/')) {
+      const caseData = readCase(url.pathname.slice('/api/cases/'.length));
+      return caseData ? sendJson(res, 200, caseData) : sendJson(res, 404, { ok: false, code: 'CASE_NOT_FOUND' });
+    }
     if (url.pathname === '/api/brief' && req.method === 'GET') return sendJson(res, 200, buildBrief(url.searchParams.get('question')));
     if (url.pathname === '/api/brief' && req.method !== 'GET') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
 
@@ -109,4 +121,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildBrief, createServer, getLanAddresses, mimeFor, PRESET_QUESTION };
+module.exports = { buildBrief, createServer, getLanAddresses, mimeFor, readCases, PRESET_QUESTION };

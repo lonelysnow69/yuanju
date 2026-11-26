@@ -280,7 +280,7 @@ function App() {
     setActiveFocus('all');
     setSelectedClaim(null);
     setError(null);
-    if (shouldScroll) window.setTimeout(() => document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth' }), 420);
+    if (shouldScroll) window.setTimeout(() => document.getElementById('brief')?.scrollIntoView?.({ behavior: 'smooth' }), 420);
   }
 
   async function generateBrief(input: string) {
@@ -299,6 +299,7 @@ function App() {
     try {
       const result = await generatePresetBrief(normalized);
       selectCase(result.data, true);
+      setQuestion(normalized);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '在线生成未完成');
     } finally {
@@ -312,9 +313,11 @@ function App() {
     document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth' });
   }
 
-  function continueWith(questionText: string) {
+  async function continueWith(questionText: string) {
+    if (loading) return;
     setQuestion(questionText);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    await generateBrief(questionText);
   }
 
   return (
@@ -470,11 +473,12 @@ function App() {
                   key={item.question}
                   type="button"
                   className="group grid w-full gap-3 rounded-[1.5rem] border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lift sm:grid-cols-[2.5rem_1fr_auto] sm:items-center"
-                  onClick={() => continueWith(item.question)}
+                  onClick={() => void continueWith(item.question)}
+                  disabled={loading}
                 >
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-sm font-semibold text-slate-500 transition group-hover:bg-indigo-600 group-hover:text-white">{index + 1}</span>
                   <span><strong className="block text-base leading-6">{item.question}</strong><span className="mt-1 block text-sm leading-6 text-muted-foreground">{item.note}</span></span>
-                  <span className="text-sm font-semibold text-indigo-600 opacity-0 transition group-hover:opacity-100">放入提问框</span>
+                  <span className="text-sm font-semibold text-indigo-600 opacity-0 transition group-hover:opacity-100">立即追问</span>
                 </button>
               ))}
             </div>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { bundledCases } from './lib/caseData';
@@ -34,11 +34,14 @@ describe('App', () => {
     expect(screen.getByText('Apple · 交叉核对')).toBeInTheDocument();
   });
 
-  it('offers related questions and places one back into the question field', () => {
+  it('submits a related question immediately and keeps it in the question field', async () => {
     renderApp();
 
     const related = screen.getByRole('button', { name: /长焦覆盖更多，为什么不一定更适合旅行/ });
     fireEvent.click(related);
+    expect(screen.getByRole('textbox', { name: '输入问题' })).toHaveValue('长焦覆盖更多，为什么不一定更适合旅行？');
+    expect(screen.getByRole('button', { name: /检索资料/ })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: '生成简报' })).toBeEnabled());
     expect(screen.getByRole('textbox', { name: '输入问题' })).toHaveValue('长焦覆盖更多，为什么不一定更适合旅行？');
   });
 

@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BatteryCharging,
+  BellRing,
   BookOpenText,
+  Bookmark,
+  BookmarkCheck,
   Check,
   CircleAlert,
+  Clock3,
   Coffee,
   FileCheck2,
   FileSearch,
   Fingerprint,
   GitCompareArrows,
   Headphones,
+  History,
   Layers3,
   Link2,
   LoaderCircle,
@@ -18,7 +23,11 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
-  Telescope
+  Telescope,
+  Trash2,
+  UserCheck,
+  UserPlus,
+  UserRound
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,6 +44,19 @@ import {
   generatePresetBrief,
   loadPresetBriefs
 } from '@/lib/caseData';
+import {
+  AuthorUpdate,
+  FavoriteItem,
+  UserLibrary,
+  detectAuthorUpdates,
+  emptyUserLibrary,
+  loadUserLibrary,
+  markAuthorUpdatesSeen,
+  recordSearch,
+  saveUserLibrary,
+  toggleFavorite,
+  toggleFollow
+} from '@/lib/userLibrary';
 
 const statusStyle: Record<BriefStatus, { label: string; className: string; dot: string }> = {
   QUOTE: { label: '原文陈述', className: 'border-emerald-200 bg-emerald-50 text-emerald-800', dot: 'bg-emerald-500' },
@@ -65,6 +87,10 @@ const workflow = [
 ];
 
 const delay = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+function formatSavedTime(value: string) {
+  return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+}
 
 type CaseDeckProps = {
   cases: PresetBrief[];
@@ -173,6 +199,11 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState('准备资料');
   const [error, setError] = useState<string | null>(null);
+  const [library, setLibrary] = useState<UserLibrary>(emptyUserLibrary);
+  const [libraryReady, setLibraryReady] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileTab, setProfileTab] = useState('history');
+  const [authorUpdates, setAuthorUpdates] = useState<AuthorUpdate[]>([]);
 
   useEffect(() => {
     loadPresetBriefs()
@@ -183,6 +214,17 @@ function App() {
       .catch(() => setCases(bundledCases));
   }, []);
 
+  useEffect(() => {
+    const stored = loadUserLibrary();
+    setLibrary(stored);
+    setAuthorUpdates(detectAuthorUpdates(stored, bundledCases));
+    setLibraryReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (libraryReady) setAuthorUpdates(detectAuthorUpdates(library, cases));
+  }, [cases, library, libraryReady]);
+
   const visibleClaims = useMemo(
     () => brief.claims.filter(claim => activeFocus === 'all' || claim.focusId === activeFocus),
     [activeFocus, brief]
@@ -191,9 +233,46 @@ function App() {
   const selectedSource = selectedClaim
     ? brief.sources.find(source => source.id === selectedClaim.sourceId)
     : undefined;
+  const isFollowingSelectedAuthor = selectedSource
+    ? library.follows.some(item => item.author === selectedSource.author && item.provider === selectedSource.provider)
+    : false;
 
   const statusCount = new Set(brief.claims.map(claim => claim.status)).size;
   const providerLabels = Array.from(new Set(brief.sources.map(source => source.provider)));
+  const savedCount = library.favorites.length + library.history.length;
+
+  function updateLibrary(next: UserLibrary) {
+    setLibrary(next);
+    saveUserLibrary(next);
+  }
+
+  function toggleClaimFavorite(claim: BriefClaim) {
+    updateLibrary(toggleFavorite(library, brief, claim));
+  }
+
+  function toggleSelectedAuthorFollow() {
+    if (!selectedSource || selectedSource.provider !== '知乎') return;
+    updateLibrary(toggleFollow(library, selectedSource.author, selectedSource.provider, cases));
+  }
+
+  function openFavorite(item: FavoriteItem) {
+    const targetCase = cases.find(entry => entry.id === item.caseId);
+    const targetClaim = targetCase?.claims.find(claim => claim.id === item.claimId);
+    if (!targetCase || !targetClaim) return;
+    selectCase(targetCase, false);
+    setProfileOpen(false);
+    window.setTimeout(() => setSelectedClaim(targetClaim), 180);
+  }
+
+  function dismissAuthorUpdates(openFollows = false) {
+    const next = markAuthorUpdatesSeen(library, cases);
+    updateLibrary(next);
+    setAuthorUpdates([]);
+    if (openFollows) {
+      setProfileTab('follows');
+      setProfileOpen(true);
+    }
+  }
 
   function selectCase(item: PresetBrief, shouldScroll = true) {
     setBrief(item);
@@ -210,6 +289,7 @@ function App() {
       setError('请先输入一个具体问题，或者从右侧案例中选择。');
       return;
     }
+    updateLibrary(recordSearch(library, normalized, cases));
     setLoading(true);
     setError(null);
     for (const nextStage of ['检索资料', '拆解问题', '核对引文', '整理简报']) {
@@ -239,6 +319,21 @@ function App() {
 
   return (
     <div className="min-h-screen overflow-x-hidden">
+      {authorUpdates.length > 0 && (
+        <div className="fixed right-4 top-20 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-[1.5rem] border border-indigo-200 bg-white p-5 shadow-[0_24px_70px_rgba(30,41,59,.2)]" role="status" aria-label="作者更新提醒">
+          <div className="flex items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white"><BellRing className="h-5 w-5" /></span>
+            <div className="min-w-0 flex-1">
+              <strong className="block text-base">你关注的作者有资料更新</strong>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{authorUpdates.map(update => update.author).join('、')} · 共 {authorUpdates.reduce((total, update) => total + update.sources.length, 0)} 条</p>
+            </div>
+          </div>
+          <div className="mt-4 flex gap-2 pl-[3.25rem]">
+            <Button size="sm" onClick={() => dismissAuthorUpdates(true)}>查看关注</Button>
+            <Button size="sm" variant="ghost" onClick={() => dismissAuthorUpdates(false)}>稍后再说</Button>
+          </div>
+        </div>
+      )}
       <header className="sticky top-0 z-50 border-b border-white/60 bg-[#f6f7fb]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-5 md:px-8">
           <a href="#top" className="flex items-center gap-3" aria-label="前提首页">
@@ -249,7 +344,8 @@ function App() {
             <a href="#brief" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">案例简报</a>
             <a href="#questions" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">关联问题</a>
             <a href="#workflow" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">工作方式</a>
-            <Button variant="outline" size="sm" onClick={openActiveCase}>查看当前案例</Button>
+            <Button variant="ghost" size="sm" className="relative" onClick={() => setProfileOpen(true)}><UserRound className="mr-1.5 h-4 w-4" />我的{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
+            <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={openActiveCase}>查看当前案例</Button>
           </nav>
         </div>
       </header>
@@ -331,6 +427,7 @@ function App() {
                     <div className="grid gap-4 lg:grid-cols-2">
                       {visibleClaims.map(claim => {
                         const style = statusStyle[claim.status];
+                        const isSaved = library.favorites.some(item => item.caseId === brief.id && item.claimId === claim.id);
                         return (
                           <article key={claim.id} className="group flex min-h-72 flex-col rounded-[1.6rem] border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lift md:p-6">
                             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -341,7 +438,12 @@ function App() {
                             <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{claim.context}</p>
                             <div className="mt-auto flex items-end justify-between gap-4 border-t border-slate-100 pt-5">
                               <div><span className="block text-xs text-muted-foreground">依据形式</span><strong className="mt-1 block text-sm">{claim.evidenceForm}</strong></div>
-                              <Button variant="secondary" size="sm" onClick={() => setSelectedClaim(claim)}>查看依据</Button>
+                              <div className="flex items-center gap-2">
+                                <Button variant="ghost" size="sm" className={cn(isSaved && 'bg-indigo-50 text-indigo-700')} onClick={() => toggleClaimFavorite(claim)} aria-label={`${isSaved ? '取消收藏' : '收藏答案'}：${claim.title}`}>
+                                  {isSaved ? <BookmarkCheck className="mr-1.5 h-4 w-4" /> : <Bookmark className="mr-1.5 h-4 w-4" />}{isSaved ? '已收藏' : '收藏'}
+                                </Button>
+                                <Button variant="secondary" size="sm" onClick={() => setSelectedClaim(claim)}>查看依据</Button>
+                              </div>
                             </div>
                           </article>
                         );
@@ -415,6 +517,50 @@ function App() {
         </div>
       </footer>
 
+      <Sheet open={profileOpen} onOpenChange={setProfileOpen}>
+        <SheetContent className="md:w-[36rem]">
+          <div className="pr-12">
+            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-600 text-white"><UserRound className="h-5 w-5" /></span><div><SheetTitle>我的</SheetTitle><SheetDescription className="mt-0.5">记录真正属于你的探索。</SheetDescription></div></div>
+          </div>
+
+          <Tabs value={profileTab} onValueChange={setProfileTab} className="mt-7">
+            <TabsList className="grid w-full grid-cols-3 rounded-2xl">
+              <TabsTrigger value="history"><History className="mr-1.5 h-4 w-4" />记录 {library.history.length}</TabsTrigger>
+              <TabsTrigger value="favorites"><Bookmark className="mr-1.5 h-4 w-4" />收藏 {library.favorites.length}</TabsTrigger>
+              <TabsTrigger value="follows"><UserCheck className="mr-1.5 h-4 w-4" />关注 {library.follows.length}</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="history">
+              <div className="mb-4 rounded-2xl bg-slate-100 px-4 py-3 text-sm leading-6 text-slate-600">固定案例及案例关联问题不会计入这里。</div>
+              {library.history.length ? <div className="space-y-3">
+                {library.history.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="flex items-start gap-3"><span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><Clock3 className="h-4 w-4" /></span><div className="min-w-0 flex-1"><strong className="block text-sm leading-6">{item.question}</strong><span className="mt-1 block text-xs text-muted-foreground">{formatSavedTime(item.searchedAt)}</span></div></div>
+                  <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => updateLibrary({ ...library, history: library.history.filter(entry => entry.id !== item.id) })} aria-label={`删除搜索记录：${item.question}`}><Trash2 className="mr-1.5 h-4 w-4" />删除</Button><Button size="sm" variant="secondary" onClick={() => { setQuestion(item.question); setProfileOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>再次提问</Button></div>
+                </article>)}
+              </div> : <div className="rounded-3xl border border-dashed border-slate-300 p-9 text-center"><History className="mx-auto h-6 w-6 text-slate-400" /><strong className="mt-3 block">还没有个人搜索记录</strong><p className="mt-2 text-sm leading-6 text-muted-foreground">输入案例之外的问题后，会自动出现在这里。</p></div>}
+            </TabsContent>
+
+            <TabsContent value="favorites">
+              {library.favorites.length ? <div className="space-y-3">
+                {library.favorites.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="flex items-start justify-between gap-3"><div><Badge variant="outline" className={statusStyle[item.status].className}>{statusStyle[item.status].label}</Badge><strong className="mt-3 block text-sm leading-6">{item.title}</strong><p className="mt-2 text-xs text-muted-foreground">{item.author} · {formatSavedTime(item.savedAt)}</p></div><BookmarkCheck className="h-5 w-5 shrink-0 text-indigo-600" /></div>
+                  <div className="mt-4 flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => updateLibrary({ ...library, favorites: library.favorites.filter(entry => entry.id !== item.id) })}>取消收藏</Button><Button size="sm" variant="secondary" onClick={() => openFavorite(item)}>查看答案</Button></div>
+                </article>)}
+              </div> : <div className="rounded-3xl border border-dashed border-slate-300 p-9 text-center"><Bookmark className="mx-auto h-6 w-6 text-slate-400" /><strong className="mt-3 block">收藏夹还是空的</strong><p className="mt-2 text-sm leading-6 text-muted-foreground">在断言卡片上点击收藏，答案会保存在这里。</p></div>}
+            </TabsContent>
+
+            <TabsContent value="follows">
+              {library.follows.length ? <div className="space-y-3">
+                {library.follows.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-indigo-100 font-semibold text-indigo-700">{item.author.slice(0, 1)}</span><div className="min-w-0 flex-1"><strong className="block">{item.author}</strong><p className="mt-1 text-sm text-muted-foreground">{item.provider} · 已记录 {item.knownSources.length} 篇资料</p></div><Button size="sm" variant="ghost" onClick={() => updateLibrary({ ...library, follows: library.follows.filter(entry => entry.id !== item.id) })}>取消关注</Button></div>
+                </article>)}
+              </div> : <div className="rounded-3xl border border-dashed border-slate-300 p-9 text-center"><UserPlus className="mx-auto h-6 w-6 text-slate-400" /><strong className="mt-3 block">还没有关注作者</strong><p className="mt-2 text-sm leading-6 text-muted-foreground">打开知乎来源的依据，即可关注对应作者。</p></div>}
+              <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"><strong className="block">更新提醒如何工作</strong>当前会在资料库出现新文章或版本变化时，于下次打开页面提醒。知乎实时发文监测需要等待授权接入。</div>
+            </TabsContent>
+          </Tabs>
+        </SheetContent>
+      </Sheet>
+
       <Sheet open={Boolean(selectedClaim)} onOpenChange={open => !open && setSelectedClaim(null)}>
         <SheetContent>
           {selectedClaim && (
@@ -427,6 +573,11 @@ function App() {
                 {selectedClaim.conditions.map(condition => <div key={condition.label} className="grid gap-1 rounded-2xl border border-border bg-white p-4 sm:grid-cols-[7rem_1fr]"><span className="text-sm text-muted-foreground">{condition.label}</span><strong className="text-sm leading-6">{condition.value}</strong></div>)}
               </div>
               <div className="mt-7 rounded-2xl bg-slate-50 p-4 text-sm leading-6 text-slate-600"><strong className="block text-slate-900">来源定位</strong>{selectedClaim.location} · {selectedClaim.sourceVersion}</div>
+              {selectedSource?.provider === '知乎' && (
+                <Button variant="outline" className={cn('mt-4 w-full', isFollowingSelectedAuthor && 'border-indigo-200 bg-indigo-50 text-indigo-700')} onClick={toggleSelectedAuthorFollow}>
+                  {isFollowingSelectedAuthor ? <UserCheck className="mr-2 h-4 w-4" /> : <UserPlus className="mr-2 h-4 w-4" />}{isFollowingSelectedAuthor ? `已关注 ${selectedSource.author}` : `关注 ${selectedSource.author}`}
+                </Button>
+              )}
               {selectedSource ? (
                 <a href={selectedSource.url} target="_blank" rel="noreferrer" className="mt-7 inline-flex h-12 w-full items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90">打开 {selectedSource.provider} 原始来源 <Link2 className="ml-2 h-4 w-4" /></a>
               ) : <p className="mt-7 text-sm text-muted-foreground">该事项来自资料范围核对，没有单独的原文链接。</p>}

@@ -1,13 +1,15 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { bundledCases } from './lib/caseData';
+import { USER_LIBRARY_KEY, emptyUserLibrary, toggleFollow } from './lib/userLibrary';
 
 describe('App', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    window.localStorage.clear();
   });
 
   function renderApp() {
@@ -46,6 +48,28 @@ describe('App', () => {
     fireEvent.click(screen.getAllByRole('button', { name: '查看依据' })[0]);
     expect(await screen.findByRole('heading', { name: '原文依据' })).toBeInTheDocument();
     expect(screen.getAllByText(/自己摄影初期的十几万张照片/).length).toBeGreaterThan(0);
+  });
+
+  it('saves an answer into the My favorites list', async () => {
+    renderApp();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /收藏答案：/ })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /我的1/ }));
+    expect(await screen.findByRole('heading', { name: '我的' })).toBeInTheDocument();
+    const profile = screen.getByRole('dialog');
+    const favoritesTab = within(profile).getByRole('tab', { name: /收藏 1/ });
+    favoritesTab.focus();
+    fireEvent.keyDown(favoritesTab, { key: 'Enter', code: 'Enter' });
+    expect(within(profile).getByText(/24–200 mm 覆盖超过九成/)).toBeInTheDocument();
+  });
+
+  it('shows a next-open notice when a followed author source changes', async () => {
+    const followed = toggleFollow(emptyUserLibrary, bundledCases[0].sources[0].author, '知乎', bundledCases);
+    followed.follows[0].knownSources[0].version = '旧版本';
+    window.localStorage.setItem(USER_LIBRARY_KEY, JSON.stringify(followed));
+    renderApp();
+
+    expect(await screen.findByRole('status', { name: '作者更新提醒' })).toHaveTextContent('你关注的作者有资料更新');
   });
 
   it('does not submit an empty question', async () => {

@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { generatePresetBrief, loadPresetBrief } from '@/lib/caseData';
 
 type Condition = { label: string; value: string };
 type Source = { id: string; author: string; title: string; url: string; version: string };
@@ -72,13 +73,9 @@ function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/cases/lens-selection')
-      .then(response => {
-        if (!response.ok) throw new Error('案例读取失败');
-        return response.json();
-      })
-      .then(setBrief)
-      .catch(() => setError('暂时无法读取已整理案例，请确认本地服务正在运行。'));
+    loadPresetBrief()
+      .then(data => setBrief(data as Brief))
+      .catch(() => setError('暂时无法读取已整理案例，请重新打开文件或确认本地服务正在运行。'));
   }, []);
 
   const visibleClaims = useMemo(() => {
@@ -108,9 +105,7 @@ function App() {
       await delay(220);
     }
     try {
-      const response = await fetch(`/api/brief?question=${encodeURIComponent(normalized)}`);
-      const result = await response.json();
-      if (!result.ok) throw new Error(result.message || '在线生成未完成');
+      const result = await generatePresetBrief(normalized);
       setBrief(result.data);
       setActiveFocus('all');
       document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth' });

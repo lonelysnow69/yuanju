@@ -37,6 +37,12 @@ test('direct file opening shows a localhost instruction instead of a blank page'
   assert.match(html, /http:\/\/localhost:4173\//);
 });
 
+test('standalone build is configured as a single HTML handoff', () => {
+  const script = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'build-standalone.mjs'), 'utf8');
+  assert.match(script, /前提-直接打开\.html/);
+  assert.match(script, /style=|<style>/);
+});
+
 test('built assets are served with browser-executable MIME types', () => {
   assert.equal(mimeFor('index.html'), 'text/html; charset=utf-8');
   assert.equal(mimeFor('assets/app.js'), 'text/javascript; charset=utf-8');

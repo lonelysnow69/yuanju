@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
+  ArrowRight,
   BookOpenText,
   Check,
+  CheckCircle2,
   CircleAlert,
+  Compass,
+  Eye,
+  FileCheck2,
   FileSearch,
   Fingerprint,
+  GitCompareArrows,
   Layers3,
   LoaderCircle,
+  MessageSquareText,
   Quote,
+  ScanSearch,
   Search,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  WandSparkles
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -62,6 +71,20 @@ const statusStyle: Record<Claim['status'], { label: string; className: string; d
 };
 
 const delay = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+const trustStates = [
+  { status: 'QUOTE', label: '原文陈述', note: '保留可核对原句', color: 'bg-emerald-500' },
+  { status: 'SUMMARY', label: '简报归纳', note: '明确标注整理过程', color: 'bg-indigo-500' },
+  { status: 'UNSTATED', label: '资料未说明', note: '让缺口直接可见', color: 'bg-amber-500' },
+  { status: 'UNVERIFIED', label: '依据待核实', note: '不把线索当事实', color: 'bg-rose-500' }
+];
+
+const workflow = [
+  { number: '01', icon: ScanSearch, title: '检索相关回答', description: '围绕问题收集候选资料，记录作者、原回答与取得时间。' },
+  { number: '02', icon: Layers3, title: '拆成独立断言', description: '把数字、体验、建议和因果判断拆开，避免多个结论混在一句话里。' },
+  { number: '03', icon: GitCompareArrows, title: '核对前提边界', description: '逐条检查对象、样本、场景和指标，判断不同回答是否真的可比。' },
+  { number: '04', icon: FileCheck2, title: '生成证据简报', description: '输出结论、依据与资料缺口，让读者随时回到原文复核。' }
+];
 
 function App() {
   const [brief, setBrief] = useState<Brief | null>(null);
@@ -136,8 +159,9 @@ function App() {
             </span>
           </a>
           <nav className="flex items-center gap-1" aria-label="主导航">
-            <Button variant="ghost" size="sm" onClick={openPreset}>已整理案例</Button>
-            <Button variant="outline" size="sm" onClick={() => document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth' })}>查看简报</Button>
+            <a href="#why" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">为什么需要</a>
+            <a href="#workflow" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">如何工作</a>
+            <Button variant="outline" size="sm" onClick={openPreset}>查看案例</Button>
           </nav>
         </div>
       </header>
@@ -225,7 +249,58 @@ function App() {
           </div>
         </section>
 
-        <section id="brief" className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+        <section aria-label="简报可信状态" className="border-b border-border bg-white">
+          <div className="mx-auto grid max-w-7xl grid-cols-2 px-5 md:grid-cols-4 md:px-8">
+            {trustStates.map((item, index) => (
+              <div key={item.status} className={cn('py-5 md:px-6', index > 0 && 'border-l border-border', index === 0 && 'md:pl-0')}>
+                <div className="flex items-center gap-2 text-xs font-bold tracking-[.08em] text-slate-800">
+                  <span className={cn('h-2 w-2 rounded-full', item.color)} />{item.status}
+                </div>
+                <p className="mt-1 text-sm font-semibold">{item.label}</p>
+                <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">{item.note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="why" className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+          <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:items-center">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[.18em] text-indigo-600">Why premise matters</p>
+              <h2 className="mt-4 text-3xl font-semibold leading-tight tracking-[-.045em] sm:text-5xl">一句结论，可能省略了最重要的一半。</h2>
+              <p className="mt-6 text-base leading-8 text-muted-foreground">知识内容被转述得越短，作者、样本与场景越容易丢失。前提不急着给出一个更响亮的答案，而是先把结论成立的边界补回来。</p>
+              <div className="mt-7 flex flex-wrap gap-2">
+                {['谁说的', '基于什么', '适用于谁', '还有什么没说'].map(item => (
+                  <span key={item} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600">{item}</span>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative overflow-hidden rounded-[2rem] border border-slate-200 bg-white p-5 shadow-lift sm:p-8">
+              <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-indigo-100 blur-3xl" />
+              <div className="relative grid gap-4 md:grid-cols-2">
+                <article className="rounded-[1.5rem] bg-slate-100 p-5 sm:p-6">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em] text-slate-500"><MessageSquareText className="h-4 w-4" />被转述的结论</div>
+                  <p className="mt-8 text-2xl font-semibold leading-9 tracking-tight">“24–200 mm 能覆盖超过九成的拍摄需求。”</p>
+                  <div className="mt-8 flex items-center gap-2 text-sm text-rose-700"><CircleAlert className="h-4 w-4" />听起来像一条通用规律</div>
+                </article>
+                <article className="rounded-[1.5rem] bg-[#171923] p-5 text-white sm:p-6">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em] text-indigo-300"><Fingerprint className="h-4 w-4" />补全后的前提</div>
+                  <p className="mt-6 text-lg font-semibold leading-8">在王波自己摄影初期拍摄的十几万张照片中，24–200 mm 覆盖超过九成。</p>
+                  <div className="mt-6 space-y-2 text-sm text-white/65">
+                    <p><span className="text-white/40">样本</span> · 作者个人早期照片</p>
+                    <p><span className="text-white/40">指标</span> · 焦段覆盖比例</p>
+                    <p><span className="text-white/40">边界</span> · 不代表所有旅行者</p>
+                  </div>
+                  <div className="mt-6 flex items-center gap-2 border-t border-white/10 pt-4 text-sm text-emerald-300"><CheckCircle2 className="h-4 w-4" />可以准确理解与复述</div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="brief" className="border-y border-border bg-white/60">
+          <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
           <div className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[.18em] text-indigo-600">Evidence brief</p>
@@ -308,14 +383,113 @@ function App() {
               );
             })}
           </div>
+          </div>
+        </section>
+
+        <section id="workflow" className="relative overflow-hidden bg-[#171923] text-white">
+          <div className="absolute left-1/2 top-0 h-80 w-80 -translate-x-1/2 rounded-full bg-indigo-600/20 blur-3xl" />
+          <div className="relative mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+            <div className="grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:items-end">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[.18em] text-indigo-300">From question to evidence</p>
+                <h2 className="mt-4 text-3xl font-semibold tracking-[-.045em] sm:text-5xl">不是替你相信，<br />而是帮你核对。</h2>
+              </div>
+              <p className="max-w-2xl text-base leading-8 text-white/60 lg:justify-self-end">从一个自然语言问题出发，保留每一步的信息来源。AI 负责整理与提示边界，原回答仍然是最终可复核的依据。</p>
+            </div>
+
+            <div className="mt-12 grid gap-px overflow-hidden rounded-[2rem] border border-white/10 bg-white/10 md:grid-cols-2 lg:grid-cols-4">
+              {workflow.map(({ number, icon: Icon, title, description }) => (
+                <article key={number} className="group bg-[#171923] p-6 transition hover:bg-white/[.04] md:p-7">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold tracking-[.16em] text-white/30">STEP {number}</span>
+                    <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/[.07] text-indigo-300 transition group-hover:bg-indigo-500 group-hover:text-white"><Icon className="h-5 w-5" /></span>
+                  </div>
+                  <h3 className="mt-12 text-lg font-semibold">{title}</h3>
+                  <p className="mt-3 text-sm leading-6 text-white/50">{description}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="states" className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-sm font-semibold uppercase tracking-[.18em] text-indigo-600">Visible uncertainty</p>
+            <h2 className="mt-4 text-3xl font-semibold tracking-[-.045em] sm:text-5xl">不确定，不该藏在小字里。</h2>
+            <p className="mt-5 text-base leading-8 text-muted-foreground">前提用四种明确状态区分“原文说了什么”和“系统做了什么”，让每条信息都带着自己的可信边界。</p>
+          </div>
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { code: 'QUOTE', name: '原文陈述', icon: Quote, tone: 'text-emerald-700 bg-emerald-50', text: '可以在来源中找到直接对应的原句，保留作者归属与上下文。' },
+              { code: 'SUMMARY', name: '简报归纳', icon: WandSparkles, tone: 'text-indigo-700 bg-indigo-50', text: '由系统整理或合并表达，不伪装成作者逐字说过的话。' },
+              { code: 'UNSTATED', name: '资料未说明', icon: Eye, tone: 'text-amber-800 bg-amber-50', text: '问题关心但当前资料没有回答，缺口本身也是重要结果。' },
+              { code: 'UNVERIFIED', name: '依据待核实', icon: ShieldCheck, tone: 'text-rose-700 bg-rose-50', text: '只有线索或证据不足时保持待核实，不抢先输出确定结论。' }
+            ].map(({ code, name, icon: Icon, tone, text }) => (
+              <article key={code} className="rounded-[1.75rem] border border-slate-200 bg-white p-6 transition hover:-translate-y-1 hover:shadow-lift">
+                <div className={cn('grid h-12 w-12 place-items-center rounded-2xl', tone)}><Icon className="h-5 w-5" /></div>
+                <p className="mt-7 text-xs font-bold tracking-[.14em] text-slate-400">{code}</p>
+                <h3 className="mt-2 text-xl font-semibold">{name}</h3>
+                <p className="mt-3 text-sm leading-7 text-muted-foreground">{text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="border-y border-border bg-[#eef0ff]">
+          <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+            <div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr]">
+              <div>
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-white"><Compass className="h-5 w-5" /></div>
+                <h2 className="mt-6 text-3xl font-semibold tracking-[-.045em] sm:text-4xl">从一次选镜头，扩展到每个需要判断的问题。</h2>
+                <p className="mt-5 leading-8 text-muted-foreground">当前 MVP 用摄影器材验证核心体验。相同的方法也可以迁移到其他知识密集、观点分散的主题。</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[
+                  { tag: 'MVP · 已整理', title: '摄影器材选择', desc: '比较焦段、重量与使用场景，区分个人经验和可核对数值。', active: true },
+                  { tag: '可扩展方向', title: '户外与数码装备', desc: '梳理规格、长期体验和具体使用条件，减少跨场景误用。' },
+                  { tag: '可扩展方向', title: '学习与职业决策', desc: '保留经验来源、背景差异与适用人群，不把个案当公式。' },
+                  { tag: '可扩展方向', title: '科普与争议话题', desc: '拆分事实、解释与立场，标出资料共识和仍待核实部分。' }
+                ].map(item => (
+                  <article key={item.title} className={cn('rounded-[1.5rem] border p-5 sm:p-6', item.active ? 'border-indigo-200 bg-white shadow-lift' : 'border-white/70 bg-white/55')}>
+                    <Badge variant="outline" className={item.active ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'bg-white/70 text-slate-500'}>{item.tag}</Badge>
+                    <h3 className="mt-5 text-lg font-semibold">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.desc}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+          <div className="relative overflow-hidden rounded-[2.3rem] bg-indigo-600 px-6 py-10 text-white shadow-[0_30px_80px_rgba(79,70,229,.25)] sm:px-10 md:py-14 lg:px-14">
+            <div className="absolute -right-16 -top-28 h-80 w-80 rounded-full border-[55px] border-white/[.07]" />
+            <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+              <div>
+                <Badge className="border-white/15 bg-white/10 text-white">当前阶段 · MVP</Badge>
+                <h2 className="mt-5 max-w-3xl text-3xl font-semibold tracking-[-.045em] sm:text-5xl">先体验一份真实案例，<br className="hidden sm:block" />再决定答案值不值得相信。</h2>
+                <p className="mt-5 max-w-2xl leading-7 text-indigo-100">固定案例已可完整体验；知乎授权接入后，将开放实时检索与更多主题的在线简报。</p>
+              </div>
+              <Button size="lg" variant="secondary" className="w-full bg-white text-indigo-700 hover:bg-indigo-50 lg:w-auto" onClick={openPreset}>打开镜头案例 <ArrowRight className="ml-2 h-4 w-4" /></Button>
+            </div>
+          </div>
         </section>
       </main>
 
       <footer className="border-t border-border bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-8 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between md:px-8">
-          <span>前提 MVP · 固定案例用于验证核心体验</span>
-          <span>在线生成等待知乎授权后接入</span>
+        <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 md:grid-cols-[1fr_auto] md:items-end md:px-8">
+          <div>
+            <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#171821] text-white"><Fingerprint className="h-4 w-4" /></span><strong className="text-lg">前提</strong></div>
+            <p className="mt-4 max-w-md text-sm leading-6 text-muted-foreground">把分散回答整理成可回到原文核对的知识简报。固定案例用于验证核心体验。</p>
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+            <a href="#why" className="hover:text-slate-950">产品理念</a>
+            <a href="#brief" className="hover:text-slate-950">案例简报</a>
+            <a href="#workflow" className="hover:text-slate-950">工作方式</a>
+            <span>在线检索等待知乎授权</span>
+          </div>
         </div>
+        <div className="border-t border-border px-5 py-4 text-center text-xs text-muted-foreground">前提 MVP · AI × 知识与探索</div>
       </footer>
 
       <Sheet open={Boolean(selectedClaim)} onOpenChange={open => !open && setSelectedClaim(null)}>

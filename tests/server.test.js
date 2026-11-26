@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { buildBrief, getLanAddresses, PRESET_QUESTION } = require('../server/index');
 
 test('fixed case returns a preset brief', () => {
@@ -27,5 +29,11 @@ test('unknown question never pretends to be generated', () => {
 test('LAN address discovery only returns IPv4 address strings', () => {
   assert.ok(Array.isArray(getLanAddresses()));
   assert.ok(getLanAddresses().every(address => /^\d{1,3}(\.\d{1,3}){3}$/.test(address)));
+});
+
+test('direct file opening shows a localhost instruction instead of a blank page', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /window\.location\.protocol === 'file:'/);
+  assert.match(html, /http:\/\/localhost:4173\//);
 });
 

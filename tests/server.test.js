@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildBrief, getLanAddresses, PRESET_QUESTION } = require('../server/index');
+const { buildBrief, getLanAddresses, mimeFor, PRESET_QUESTION } = require('../server/index');
 
 test('fixed case returns a preset brief', () => {
   const result = buildBrief(PRESET_QUESTION);
@@ -35,5 +35,11 @@ test('direct file opening shows a localhost instruction instead of a blank page'
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(html, /window\.location\.protocol === 'file:'/);
   assert.match(html, /http:\/\/localhost:4173\//);
+});
+
+test('built assets are served with browser-executable MIME types', () => {
+  assert.equal(mimeFor('index.html'), 'text/html; charset=utf-8');
+  assert.equal(mimeFor('assets/app.js'), 'text/javascript; charset=utf-8');
+  assert.equal(mimeFor('assets/app.css'), 'text/css; charset=utf-8');
 });
 

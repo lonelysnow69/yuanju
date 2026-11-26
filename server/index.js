@@ -54,7 +54,23 @@ function buildBrief(question) {
 }
 
 function mimeFor(file) {
-  return file.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8';
+  const extension = path.extname(file).toLowerCase();
+  const mimeTypes = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.ico': 'image/x-icon',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2'
+  };
+  return mimeTypes[extension] || 'application/octet-stream';
 }
 
 function createServer() {
@@ -93,4 +109,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildBrief, createServer, getLanAddresses, PRESET_QUESTION };
+module.exports = { buildBrief, createServer, getLanAddresses, mimeFor, PRESET_QUESTION };

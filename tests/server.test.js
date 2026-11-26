@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const { buildBrief, getLanAddresses, PRESET_QUESTION } = require('../server/index');
 
 test('fixed case returns a preset brief', () => {
@@ -23,13 +22,6 @@ test('unknown question never pretends to be generated', () => {
   assert.equal(result.mode, 'ONLINE');
   assert.equal(result.code, 'ONLINE_NOT_CONFIGURED');
   assert.ok(result.fallback);
-});
-
-test('demo page has valid inline JavaScript', () => {
-  const html = fs.readFileSync(require('node:path').join(__dirname, '..', 'demo', 'index.html'), 'utf8');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-  assert.ok(script);
-  assert.doesNotThrow(() => new Function(script));
 });
 
 test('LAN address discovery only returns IPv4 address strings', () => {

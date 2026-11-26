@@ -5,7 +5,7 @@ const os = require('node:os');
 const { URL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..');
-const PUBLIC_DIR = path.join(ROOT, 'demo');
+const PUBLIC_DIR = path.join(ROOT, 'dist');
 const CASE_FILE = path.join(ROOT, 'data', 'cases', 'lens-selection.json');
 const PORT = Number(process.env.PORT || 4173);
 // Listen on IPv6 unspecified address so localhost works whether it resolves to ::1 or 127.0.0.1.

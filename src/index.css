@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 230 38% 98%;
+    --foreground: 230 18% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 230 18% 10%;
+    --primary: 236 32% 14%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 230 28% 94%;
+    --secondary-foreground: 230 18% 18%;
+    --muted: 228 24% 95%;
+    --muted-foreground: 226 10% 42%;
+    --accent: 238 55% 95%;
+    --accent-foreground: 238 55% 30%;
+    --destructive: 0 74% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 226 22% 89%;
+    --input: 226 22% 86%;
+    --ring: 239 70% 58%;
+    --radius: 1rem;
+  }
+
+  * { @apply border-border; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    min-width: 320px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  ::selection { background: rgba(99, 102, 241, .2); }
+}
+
+.hero-grid {
+  background-color: #f6f7fb;
+  background-image:
+    linear-gradient(rgba(78, 88, 130, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(78, 88, 130, .055) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: linear-gradient(to bottom, black 15%, transparent 95%);
+}

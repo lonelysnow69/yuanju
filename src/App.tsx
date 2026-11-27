@@ -474,28 +474,28 @@ function App() {
         </div>
       )}
       <header className="sticky top-0 z-50 border-b border-white/60 bg-[#f6f7fb]/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-5 md:px-8">
+        <div className="mx-auto grid h-20 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-5 md:px-8">
           <button type="button" className="flex items-center gap-3" aria-label="前提首页" onClick={() => navigateTo('search')}>
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#171821] text-white shadow-lg shadow-indigo-950/10"><Fingerprint className="h-5 w-5" /></span>
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#171821] text-white shadow-lg shadow-indigo-950/10"><Fingerprint className="h-5 w-5" /></span>
             <strong className="hidden text-lg tracking-tight sm:block">前提</strong>
           </button>
-          <nav className="flex items-center gap-1" aria-label="主导航">
+          <nav className="flex items-center gap-1 rounded-full border border-white bg-slate-100/80 p-1.5 shadow-[0_10px_30px_rgba(30,41,59,.08)]" aria-label="主导航">
             {([['search', '搜索'], ['explore', '热门探索']] as const).map(([target, label]) => (
               <button
                 key={target}
                 type="button"
                 aria-current={page === target ? 'page' : undefined}
-                className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', page === target ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-500 hover:bg-white/70 hover:text-slate-950')}
+                className={cn('whitespace-nowrap rounded-full px-3 py-2.5 text-sm font-semibold transition sm:px-5 sm:text-base', page === target ? 'bg-[#171821] text-white shadow-md shadow-slate-900/15' : 'text-slate-500 hover:bg-white hover:text-slate-950')}
                 onClick={() => navigateTo(target)}
               >{label}</button>
             ))}
-            <Button variant="ghost" size="sm" className="relative" onClick={() => setProfileOpen(true)}><UserRound className="mr-1.5 h-4 w-4" />我的{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
           </nav>
+          <Button variant="ghost" size="sm" className="relative justify-self-end px-2 sm:px-3" onClick={() => setProfileOpen(true)}><UserRound className="mr-1.5 h-4 w-4" />我的{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
         </div>
       </header>
 
       <main>
-        {page === 'search' && <section className="relative isolate min-h-[calc(100vh-4.5rem)] border-b border-border/70">
+        {page === 'search' && <section className="relative isolate min-h-[calc(100vh-5rem)] border-b border-border/70">
           <div className="hero-grid absolute inset-0 -z-20" />
           <div className="absolute -left-32 top-16 -z-10 h-80 w-80 rounded-full bg-violet-300/25 blur-3xl" />
           <div className="absolute -right-20 bottom-0 -z-10 h-96 w-96 rounded-full bg-lime-200/35 blur-3xl" />
@@ -528,7 +528,7 @@ function App() {
           </div>
         </section>}
 
-        {page === 'explore' && <section className="relative min-h-[calc(100vh-4.5rem)] overflow-hidden bg-[#171923] text-white" aria-label="探索热榜">
+        {page === 'explore' && <section className="relative min-h-[calc(100vh-5rem)] overflow-hidden bg-[#171923] text-white" aria-label="探索热榜">
           <div className="absolute -left-32 top-12 h-80 w-80 rounded-full bg-indigo-600/20 blur-3xl" />
           <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl" />
           <div className="relative mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
@@ -597,7 +597,7 @@ function App() {
         </section>}
 
         {page === 'search' && <>
-        <section id="brief" className="scroll-mt-[4.5rem] min-h-[calc(100vh-4.5rem)] border-b border-border bg-white/65">
+        <section id="brief" className="scroll-mt-20 min-h-[calc(100vh-5rem)] border-b border-border bg-white/65">
           <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
             <div className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <h1 className="text-3xl font-semibold tracking-[-.045em] sm:text-5xl">{brief.shortTitle}简报</h1>

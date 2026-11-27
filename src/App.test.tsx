@@ -243,7 +243,7 @@ describe('App', () => {
     expect(within(canvas).getByRole('button', { name: /街头摄影/ })).toBeInTheDocument();
 
     const travelMenu = within(canvas).getByRole('menu', { name: '旅行镜头子树显示设置', hidden: true });
-    expect(travelMenu).toHaveClass('keyword-node-menu-light');
+    expect(travelMenu).toHaveClass('keyword-node-menu-light', 'keyword-node-menu-compact');
     const hideSubtree = within(travelMenu).getByRole('menuitem', { name: '隐藏子树', hidden: true });
     const showSubtree = within(travelMenu).getByRole('menuitem', { name: '展现子树', hidden: true });
     expect(hideSubtree).toBeEnabled();

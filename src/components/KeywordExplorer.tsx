@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { CSSProperties, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BrainCircuit,
   ChevronRight,
@@ -20,10 +20,12 @@ import {
   addRecommendedChildren,
   createKeywordTree,
   findNodePath,
+  keywordLevelFontSizes,
   loadKeywordTrees,
   relatedPostsForPath,
   renameKeywordTree,
-  saveKeywordTrees
+  saveKeywordTrees,
+  setSubtreeVisibility
 } from '@/lib/keywordExplore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,22 +34,50 @@ import { cn } from '@/lib/utils';
 
 type KeywordExplorerProps = { cases: PresetBrief[] };
 
-function KeywordTreeNodeView({ node, activeId, onActivate }: { node: KeywordNode; activeId: string; onActivate: (node: KeywordNode) => void }) {
+type KeywordTreeNodeViewProps = {
+  node: KeywordNode;
+  depth: number;
+  activeId: string;
+  levelFontSizes: number[];
+  onActivate: (node: KeywordNode) => void;
+  onSetVisibility: (node: KeywordNode, visible: boolean) => void;
+};
+
+function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate, onSetVisibility }: KeywordTreeNodeViewProps) {
+  const hasChildren = node.children.length > 0;
+  const subtreeVisible = hasChildren && !node.childrenHidden;
+  const fontSize = levelFontSizes[depth] ?? Math.max(8, 16 - depth * 1.5);
+  const nodeWidth = depth === 0 ? 148 : Math.max(76, Math.min(144, fontSize * 7.4));
+  const nodeStyle = {
+    '--keyword-font-size': `${fontSize}px`,
+    '--keyword-node-width': `${nodeWidth}px`
+  } as CSSProperties;
+
   return (
-    <li>
-      <button
-        type="button"
-        className={cn('keyword-node', node.id === activeId && 'keyword-node-active')}
-        onMouseEnter={() => onActivate(node)}
-        onFocus={() => onActivate(node)}
-        onClick={() => onActivate(node)}
-        aria-pressed={node.id === activeId}
-      >
-        <span>{node.label}</span>
-        <small>{node.children.length ? `${node.children.length} 个分支` : '叶节点'}</small>
-      </button>
-      {node.children.length > 0 && (
-        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} activeId={activeId} onActivate={onActivate} />)}</ul>
+    <li data-keyword-tree-depth={depth}>
+      <div className="keyword-node-shell">
+        <button
+          type="button"
+          className={cn('keyword-node', node.id === activeId && 'keyword-node-active')}
+          onMouseEnter={() => onActivate(node)}
+          onFocus={() => onActivate(node)}
+          onClick={() => onActivate(node)}
+          aria-pressed={node.id === activeId}
+          aria-expanded={hasChildren ? subtreeVisible : undefined}
+          style={nodeStyle}
+          data-testid="keyword-node"
+          data-keyword-depth={depth}
+        >
+          <span>{node.label}</span>
+          <small>{hasChildren ? `${node.children.length} 个分支${subtreeVisible ? '' : ' · 已隐藏'}` : '叶节点'}</small>
+        </button>
+        <div className="keyword-node-menu" role="menu" aria-label={`${node.label}子树显示设置`}>
+          <button type="button" role="menuitem" disabled={!subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, false); }}>隐藏子树</button>
+          <button type="button" role="menuitem" disabled={!hasChildren || subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, true); }}>展现子树</button>
+        </div>
+      </div>
+      {subtreeVisible && (
+        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} levelFontSizes={levelFontSizes} onActivate={onActivate} onSetVisibility={onSetVisibility} />)}</ul>
       )}
     </li>
   );
@@ -65,6 +95,8 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const [customKeyword, setCustomKeyword] = useState('');
   const [treeName, setTreeName] = useState(() => trees[0]?.name || '');
   const [visiblePostCount, setVisiblePostCount] = useState(5);
+  const treeCanvasRef = useRef<HTMLDivElement>(null);
+  const [treeCanvasWidth, setTreeCanvasWidth] = useState(() => Math.max(320, Math.min(920, window.innerWidth - 48)));
 
   const activeTree = trees.find(tree => tree.id === activeTreeId) ?? trees[0];
   const activePath = useMemo(() => activeTree ? (findNodePath(activeTree.root, activeNodeId) ?? [activeTree.root]) : [], [activeNodeId, activeTree]);
@@ -72,10 +104,25 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const posts = useMemo(() => relatedPostsForPath(activePath, cases), [activePath, cases]);
   const visiblePosts = posts.slice(0, visiblePostCount);
   const hasMorePosts = visiblePostCount < posts.length;
+  const levelFontSizes = useMemo(() => activeTree ? keywordLevelFontSizes(activeTree.root, treeCanvasWidth) : [], [activeTree, treeCanvasWidth]);
 
   useEffect(() => saveKeywordTrees(trees), [trees]);
 
   useEffect(() => setVisiblePostCount(5), [activeNodeId, activeTreeId]);
+
+  useEffect(() => {
+    const canvas = treeCanvasRef.current;
+    if (!canvas) return;
+    const updateWidth = () => setTreeCanvasWidth(Math.max(320, canvas.clientWidth - 48));
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [sidebarOpen]);
 
   useEffect(() => {
     if (!activeTree) {
@@ -185,8 +232,8 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
                   </form>
                   <span className="text-xs text-slate-400">悬停任意词，右侧内容随路径更新</span>
                 </div>
-                <div className="keyword-tree min-h-[34rem] overflow-auto px-6 py-10" data-testid="keyword-tree-canvas">
-                  <ul><KeywordTreeNodeView node={activeTree.root} activeId={activeNode?.id || ''} onActivate={node => setActiveNodeId(node.id)} /></ul>
+                <div ref={treeCanvasRef} className="keyword-tree min-h-[34rem] overflow-auto px-6 py-10" data-testid="keyword-tree-canvas">
+                  <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} /></ul>
                 </div>
               </>
             ) : (

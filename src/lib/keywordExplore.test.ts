@@ -6,9 +6,12 @@ import {
   addRecommendedChildren,
   createKeywordTree,
   findNodePath,
+  keywordLevelFontSizes,
   loadKeywordTrees,
   relatedPostsForPath,
-  saveKeywordTrees
+  saveKeywordTrees,
+  setSubtreeVisibility,
+  visibleKeywordLevels
 } from './keywordExplore';
 
 describe('keyword exploration trees', () => {
@@ -39,5 +42,38 @@ describe('keyword exploration trees', () => {
     expect(posts).toHaveLength(uniqueSourceCount);
     expect(posts.length).toBeGreaterThan(5);
     expect(posts[0].url).toMatch(/^https:\/\//);
+  });
+
+  it('keeps sibling branches while independently hiding and showing subtrees', () => {
+    const tree = createKeywordTree('旅行摄影');
+    const first = tree.root.children[0];
+    const second = tree.root.children[1];
+    const expandedFirst = addRecommendedChildren(tree, first.id);
+    const expandedBoth = addRecommendedChildren(expandedFirst, second.id);
+
+    expect(findNodePath(expandedBoth.root, first.id)?.at(-1)?.children).toHaveLength(5);
+    expect(findNodePath(expandedBoth.root, second.id)?.at(-1)?.children).toHaveLength(5);
+
+    const hiddenFirst = setSubtreeVisibility(expandedBoth, first.id, false);
+    expect(visibleKeywordLevels(hiddenFirst.root)[2]).toHaveLength(5);
+    expect(findNodePath(hiddenFirst.root, first.id)?.at(-1)?.childrenHidden).toBe(true);
+
+    const shownAgain = setSubtreeVisibility(hiddenFirst, first.id, true);
+    expect(visibleKeywordLevels(shownAgain.root)[2]).toHaveLength(10);
+    expect(findNodePath(shownAgain.root, first.id)?.at(-1)?.childrenHidden).toBe(false);
+  });
+
+  it('shrinks only crowded levels and keeps every child level smaller than its parent', () => {
+    const tree = createKeywordTree('旅行摄影');
+    const expandedFirst = addRecommendedChildren(tree, tree.root.children[0].id);
+    const expanded = addRecommendedChildren(expandedFirst, tree.root.children[1].id);
+    const crowded = keywordLevelFontSizes(expanded.root, 720);
+    const roomy = keywordLevelFontSizes(setSubtreeVisibility(expanded, tree.root.children[0].id, false).root, 720);
+
+    expect(crowded[0]).toBe(16);
+    expect(crowded[1]).toBeLessThan(crowded[0]);
+    expect(crowded[2]).toBeLessThan(crowded[1]);
+    expect(roomy[2]).toBeGreaterThan(crowded[2]);
+    expect(roomy[0]).toBe(crowded[0]);
   });
 });

@@ -6,6 +6,7 @@ export type KeywordNode = {
   id: string;
   label: string;
   children: KeywordNode[];
+  childrenHidden?: boolean;
 };
 
 export type KeywordTree = {
@@ -58,7 +59,7 @@ export function recommendKeywords(keyword: string) {
 }
 
 function createNode(label: string): KeywordNode {
-  return { id: createId('node'), label: label.trim(), children: [] };
+  return { id: createId('node'), label: label.trim(), children: [], childrenHidden: false };
 }
 
 export function createKeywordTree(rootLabel: string, now = new Date().toISOString()): KeywordTree {
@@ -89,6 +90,46 @@ export function addCustomChild(tree: KeywordTree, nodeId: string, label: string,
     return { ...node, children: [...node.children, createNode(clean)] };
   });
   return { ...tree, root, updatedAt: now };
+}
+
+export function setSubtreeVisibility(tree: KeywordTree, nodeId: string, visible: boolean, now = new Date().toISOString()) {
+  const root = updateNode(tree.root, nodeId, node => {
+    if (node.children.length === 0) return node;
+    return { ...node, childrenHidden: !visible };
+  });
+  return { ...tree, root, updatedAt: now };
+}
+
+export function visibleKeywordLevels(root: KeywordNode) {
+  const levels: KeywordNode[][] = [];
+  const visit = (node: KeywordNode, depth: number) => {
+    (levels[depth] ??= []).push(node);
+    if (!node.childrenHidden) node.children.forEach(child => visit(child, depth + 1));
+  };
+  visit(root, 0);
+  return levels;
+}
+
+export function keywordLevelFontSizes(root: KeywordNode, availableWidth: number) {
+  const levels = visibleKeywordLevels(root);
+  const rootFontSize = 16;
+  const horizontalGap = 12;
+  const sizes: number[] = [];
+
+  levels.forEach((nodes, depth) => {
+    if (depth === 0) {
+      sizes.push(rootFontSize);
+      return;
+    }
+    const naturalSize = rootFontSize - depth * 1.5;
+    const widthPerNode = Math.max(48, (availableWidth - horizontalGap * Math.max(0, nodes.length - 1)) / Math.max(1, nodes.length));
+    const fittedSize = (widthPerNode - 18) / 5.2;
+    const parentLimit = (sizes[depth - 1] ?? rootFontSize) * .9;
+    const minimumSize = Math.max(6, 8 - depth * .75);
+    const preferredSize = Math.max(minimumSize, Math.min(naturalSize, fittedSize));
+    sizes.push(Math.round(Math.min(preferredSize, parentLimit) * 10) / 10);
+  });
+  return sizes;
 }
 
 export function renameKeywordTree(tree: KeywordTree, name: string, now = new Date().toISOString()) {

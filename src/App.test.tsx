@@ -187,7 +187,7 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/keyword-explore');
     expect(screen.getByRole('heading', { name: '关键词探索' })).toBeInTheDocument();
     const canvas = screen.getByTestId('keyword-tree-canvas');
-    expect(within(canvas).getAllByRole('button')).toHaveLength(6);
+    expect(within(canvas).getAllByTestId('keyword-node')).toHaveLength(6);
     const initialRelatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
     expect(within(initialRelatedPanel).getAllByRole('link')).toHaveLength(5);
     fireEvent.click(within(initialRelatedPanel).getByRole('button', { name: '探索更多' }));
@@ -197,7 +197,7 @@ describe('App', () => {
     fireEvent.change(screen.getByRole('textbox', { name: '输入根关键词' }), { target: { value: '咖啡' } });
     fireEvent.click(screen.getByRole('button', { name: '新建探索树' }));
     expect(screen.getByRole('textbox', { name: '探索树名称' })).toHaveValue('咖啡');
-    expect(within(canvas).getAllByRole('button')).toHaveLength(6);
+    expect(within(canvas).getAllByTestId('keyword-node')).toHaveLength(6);
     expect(within(screen.getByRole('complementary', { name: '关键词关联内容' })).getAllByRole('link')).toHaveLength(5);
 
     const caffeineNode = within(canvas).getByRole('button', { name: /咖啡因/ });
@@ -220,5 +220,40 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '显示探索树侧边栏' }));
     fireEvent.click(screen.getByRole('button', { name: '删除探索树：咖啡知识图谱' }));
     expect(screen.queryByText('咖啡知识图谱')).not.toBeInTheDocument();
+  });
+
+  it('keeps multiple predicted branches and toggles each subtree independently', () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: '关键词探索' }));
+
+    const canvas = screen.getByTestId('keyword-tree-canvas');
+    const relatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
+    fireEvent.click(within(canvas).getByRole('button', { name: /旅行镜头/ }));
+    fireEvent.click(within(relatedPanel).getByRole('button', { name: '智能生成 5 个子词' }));
+    expect(within(canvas).getByRole('button', { name: /焦段覆盖/ })).toBeInTheDocument();
+
+    fireEvent.click(within(canvas).getByRole('button', { name: /城市漫步/ }));
+    fireEvent.click(within(relatedPanel).getByRole('button', { name: '智能生成 5 个子词' }));
+    expect(within(canvas).getByRole('button', { name: /焦段覆盖/ })).toBeInTheDocument();
+    expect(within(canvas).getByRole('button', { name: /街头摄影/ })).toBeInTheDocument();
+
+    const travelMenu = within(canvas).getByRole('menu', { name: '旅行镜头子树显示设置', hidden: true });
+    const hideSubtree = within(travelMenu).getByRole('menuitem', { name: '隐藏子树', hidden: true });
+    const showSubtree = within(travelMenu).getByRole('menuitem', { name: '展现子树', hidden: true });
+    expect(hideSubtree).toBeEnabled();
+    expect(showSubtree).toBeDisabled();
+    fireEvent.click(hideSubtree);
+    expect(within(canvas).queryByRole('button', { name: /焦段覆盖/ })).not.toBeInTheDocument();
+    expect(within(canvas).getByRole('button', { name: /街头摄影/ })).toBeInTheDocument();
+    expect(hideSubtree).toBeDisabled();
+    expect(showSubtree).toBeEnabled();
+    fireEvent.click(showSubtree);
+    expect(within(canvas).getByRole('button', { name: /焦段覆盖/ })).toBeInTheDocument();
+
+    const levelOneNodes = Array.from(canvas.querySelectorAll<HTMLElement>('[data-keyword-depth="1"]'));
+    const levelTwoNodes = Array.from(canvas.querySelectorAll<HTMLElement>('[data-keyword-depth="2"]'));
+    expect(new Set(levelOneNodes.map(node => node.style.getPropertyValue('--keyword-font-size'))).size).toBe(1);
+    expect(new Set(levelTwoNodes.map(node => node.style.getPropertyValue('--keyword-font-size'))).size).toBe(1);
+    expect(Number.parseFloat(levelTwoNodes[0].style.getPropertyValue('--keyword-font-size'))).toBeLessThan(Number.parseFloat(levelOneNodes[0].style.getPropertyValue('--keyword-font-size')));
   });
 });

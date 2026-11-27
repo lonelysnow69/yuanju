@@ -58,7 +58,7 @@ function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate
       <div className="keyword-node-shell">
         <button
           type="button"
-          className={cn('keyword-node', node.id === activeId && 'keyword-node-active')}
+          className={cn('keyword-node', depth === 0 && 'keyword-node-root', node.id === activeId && 'keyword-node-active')}
           onMouseEnter={() => onActivate(node)}
           onFocus={() => onActivate(node)}
           onClick={() => onActivate(node)}
@@ -71,7 +71,7 @@ function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate
           <span>{node.label}</span>
           <small>{hasChildren ? `${node.children.length} 个分支${subtreeVisible ? '' : ' · 已隐藏'}` : '叶节点'}</small>
         </button>
-        <div className="keyword-node-menu" role="menu" aria-label={`${node.label}子树显示设置`}>
+        <div className="keyword-node-menu keyword-node-menu-light" role="menu" aria-label={`${node.label}子树显示设置`}>
           <button type="button" role="menuitem" disabled={!subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, false); }}>隐藏子树</button>
           <button type="button" role="menuitem" disabled={!hasChildren || subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, true); }}>展现子树</button>
         </div>

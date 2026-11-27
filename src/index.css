@@ -151,12 +151,12 @@
   left: calc(100% + .55rem);
   z-index: 30;
   width: 7.75rem;
-  border: 1px solid rgba(255, 255, 255, .12);
+  border: 1px solid rgba(203, 213, 225, .72);
   border-radius: .85rem;
-  background: rgba(23, 25, 35, .97);
+  background: rgba(241, 245, 249, .98);
   padding: .35rem;
   opacity: 0;
-  box-shadow: 0 16px 36px rgba(15, 23, 42, .26);
+  box-shadow: 0 14px 32px rgba(51, 65, 85, .14);
   pointer-events: none;
   transform: translate(-.3rem, -50%) scale(.96);
   transform-origin: left center;
@@ -170,7 +170,9 @@
   left: -.3rem;
   width: .6rem;
   height: .6rem;
-  background: #171923;
+  background: #f1f5f9;
+  border-bottom: 1px solid rgba(203, 213, 225, .72);
+  border-left: 1px solid rgba(203, 213, 225, .72);
   transform: translateY(-50%) rotate(45deg);
 }
 
@@ -191,7 +193,7 @@
   width: 100%;
   border-radius: .6rem;
   padding: .55rem .65rem;
-  color: white;
+  color: #334155;
   font-size: .875rem;
   font-weight: 600;
   text-align: left;
@@ -200,12 +202,13 @@
 
 .keyword-node-menu button:not(:disabled):hover,
 .keyword-node-menu button:not(:disabled):focus-visible {
-  background: rgba(99, 102, 241, .28);
+  background: rgba(224, 231, 255, .78);
+  color: #3730a3;
   outline: none;
 }
 
 .keyword-node-menu button:disabled {
-  color: rgba(148, 163, 184, .42);
+  color: rgba(148, 163, 184, .5);
   cursor: default;
 }
 
@@ -222,9 +225,9 @@
 
 .keyword-tree > ul > li > .keyword-node-shell > .keyword-node {
   border-color: rgba(129, 140, 248, .5);
-  background: #171923;
+  background: linear-gradient(145deg, #3730a3, #4f46e5);
   color: white;
-  box-shadow: 0 16px 36px rgba(15, 23, 42, .2);
+  box-shadow: 0 16px 36px rgba(67, 56, 202, .22);
 }
 
 .keyword-tree > ul > li > .keyword-node-shell > .keyword-node small { color: rgba(255, 255, 255, .5); }
@@ -233,8 +236,8 @@
 .keyword-tree > ul > li > .keyword-node-shell > .keyword-node:focus-visible,
 .keyword-tree > ul > li > .keyword-node-shell > .keyword-node-active {
   border-color: #818cf8;
-  background: #24203e;
-  box-shadow: 0 18px 40px rgba(79, 70, 229, .25);
+  background: linear-gradient(145deg, #4338ca, #6366f1);
+  box-shadow: 0 18px 40px rgba(79, 70, 229, .28);
 }
 
 .keyword-post-scroll {

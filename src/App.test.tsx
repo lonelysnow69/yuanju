@@ -187,7 +187,9 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/keyword-explore');
     expect(screen.getByRole('heading', { name: '关键词探索' })).toBeInTheDocument();
     const canvas = screen.getByTestId('keyword-tree-canvas');
-    expect(within(canvas).getAllByTestId('keyword-node')).toHaveLength(6);
+    const initialKeywordNodes = within(canvas).getAllByTestId('keyword-node');
+    expect(initialKeywordNodes).toHaveLength(6);
+    expect(initialKeywordNodes.find(node => node.getAttribute('data-keyword-depth') === '0')).toHaveClass('keyword-node-root');
     const initialRelatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
     expect(within(initialRelatedPanel).getAllByRole('link')).toHaveLength(5);
     fireEvent.click(within(initialRelatedPanel).getByRole('button', { name: '探索更多' }));
@@ -238,6 +240,7 @@ describe('App', () => {
     expect(within(canvas).getByRole('button', { name: /街头摄影/ })).toBeInTheDocument();
 
     const travelMenu = within(canvas).getByRole('menu', { name: '旅行镜头子树显示设置', hidden: true });
+    expect(travelMenu).toHaveClass('keyword-node-menu-light');
     const hideSubtree = within(travelMenu).getByRole('menuitem', { name: '隐藏子树', hidden: true });
     const showSubtree = within(travelMenu).getByRole('menuitem', { name: '展现子树', hidden: true });
     expect(hideSubtree).toBeEnabled();

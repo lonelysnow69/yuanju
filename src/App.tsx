@@ -115,27 +115,46 @@ function MetricGauge({ label, score, level, basis, tone, factors }: { label: str
   const toneStyle = tone === 'indigo'
     ? { text: 'text-indigo-700', track: 'bg-indigo-100', fill: 'bg-indigo-500' }
     : { text: 'text-emerald-700', track: 'bg-emerald-100', fill: 'bg-emerald-500' };
+  const unit = factors ? '分' : '%';
   return (
-    <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5">
+    <div
+      className={cn(
+        'rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5',
+        factors && 'group/credibility relative cursor-help outline-none transition hover:border-emerald-200 focus-visible:border-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-200'
+      )}
+      tabIndex={factors ? 0 : undefined}
+      aria-label={factors ? `${label} ${score}分，悬停查看评分构成` : undefined}
+    >
       <div className="flex items-center justify-between gap-1 text-xs sm:text-sm">
         <span className="whitespace-nowrap font-semibold text-slate-700">{label}</span>
-        <span className={cn('whitespace-nowrap font-semibold tabular-nums', toneStyle.text)}>{score}% · {level}</span>
+        <span className={cn('whitespace-nowrap font-semibold tabular-nums', toneStyle.text)}>{score}{unit} · {level}</span>
       </div>
-      <div className={cn('mt-2 h-1.5 overflow-hidden rounded-full', toneStyle.track)} role="meter" aria-label={`${label} ${score}%`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={score}>
+      <div className={cn('mt-2 h-1.5 overflow-hidden rounded-full', toneStyle.track)} role="meter" aria-label={`${label} ${score}${unit}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={score}>
         <div className={cn('h-full rounded-full transition-[width] duration-500', toneStyle.fill)} style={{ width: `${score}%` }} />
       </div>
       <span className="mt-2 block text-xs leading-5 text-slate-500">{basis}</span>
       {factors && (
-        <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-slate-200/80 pt-3" aria-label="可信度加权明细">
-          {factors.map(factor => (
-            <div key={factor.key} className="rounded-xl bg-white px-2.5 py-2">
-              <span className="block whitespace-nowrap text-xs font-medium text-slate-500">{factor.label} {Math.round(factor.weight * 100)}%</span>
-              <div className="mt-1 flex items-baseline justify-between gap-2 tabular-nums">
-                <strong className="text-sm text-slate-800">{factor.score} 分</strong>
-                <span className="text-xs text-slate-400">贡献 {factor.contribution}</span>
+        <div
+          className="invisible absolute right-0 top-[calc(100%+.55rem)] z-40 w-72 max-w-[calc(100vw-3rem)] translate-y-1 scale-[.98] rounded-2xl border border-slate-300/80 bg-slate-200/95 p-3 opacity-0 shadow-[0_18px_45px_rgba(15,23,42,.22)] backdrop-blur transition duration-200 group-hover/credibility:visible group-hover/credibility:translate-y-0 group-hover/credibility:scale-100 group-hover/credibility:opacity-100 group-focus-within/credibility:visible group-focus-within/credibility:translate-y-0 group-focus-within/credibility:scale-100 group-focus-within/credibility:opacity-100"
+          role="tooltip"
+          aria-label="可信度评分构成"
+        >
+          <span className="absolute -top-1.5 right-9 h-3 w-3 rotate-45 border-l border-t border-slate-300/80 bg-slate-200" />
+          <div className="flex items-center justify-between gap-3 px-1 pb-2">
+            <strong className="text-sm text-slate-800">可信度构成</strong>
+            <span className="text-xs text-slate-500">加权后 {score}分</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2" aria-label="可信度加权明细">
+            {factors.map(factor => (
+              <div key={factor.key} className="rounded-xl border border-white/70 bg-white/60 px-2.5 py-2">
+                <span className="block whitespace-nowrap text-xs font-medium text-slate-500">{factor.label} {Math.round(factor.weight * 100)}%</span>
+                <div className="mt-1 flex items-baseline justify-between gap-2 tabular-nums">
+                  <strong className="text-sm text-slate-900">{factor.score}分</strong>
+                  <span className="text-xs text-slate-500">贡献 {factor.contribution}</span>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -669,7 +688,7 @@ function App() {
                         const isSaved = library.favorites.some(item => item.caseId === brief.id && item.claimId === claim.id);
                         const metrics = resolveClaimMetrics(claim);
                         return (
-                          <article key={claim.id} className="group flex min-h-72 flex-col rounded-[1.6rem] border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lift md:p-6">
+                          <article key={claim.id} className="group relative flex min-h-72 flex-col rounded-[1.6rem] border border-slate-200 bg-white p-5 transition duration-300 hover:z-20 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lift focus-within:z-20 md:p-6">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                               <div className="flex items-center gap-2 text-sm font-semibold"><span className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-xs">{claim.author.slice(0, 1)}</span>{claim.author}</div>
                               <Badge variant="outline" className={style.className}><span className={cn('mr-1.5 h-1.5 w-1.5 rounded-full', style.dot)} />{claim.status} · {style.label}</Badge>

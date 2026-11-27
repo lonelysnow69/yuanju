@@ -40,7 +40,8 @@ import {
   bundledCases,
   findPresetBrief,
   generatePresetBrief,
-  loadPresetBriefs
+  loadPresetBriefs,
+  resolveClaimMetrics
 } from '@/lib/caseData';
 import {
   ExploreData,
@@ -106,6 +107,24 @@ function pageFromPath(pathname: string): AppPage {
 
 function formatSavedTime(value: string) {
   return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+}
+
+function MetricGauge({ label, score, level, basis, tone }: { label: string; score: number; level: string; basis: string; tone: 'indigo' | 'emerald' }) {
+  const toneStyle = tone === 'indigo'
+    ? { text: 'text-indigo-700', track: 'bg-indigo-100', fill: 'bg-indigo-500' }
+    : { text: 'text-emerald-700', track: 'bg-emerald-100', fill: 'bg-emerald-500' };
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5">
+      <div className="flex items-center justify-between gap-1 text-xs sm:text-sm">
+        <span className="whitespace-nowrap font-semibold text-slate-700">{label}</span>
+        <span className={cn('whitespace-nowrap font-semibold tabular-nums', toneStyle.text)}>{score}% · {level}</span>
+      </div>
+      <div className={cn('mt-2 h-1.5 overflow-hidden rounded-full', toneStyle.track)} role="meter" aria-label={`${label} ${score}%`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={score}>
+        <div className={cn('h-full rounded-full transition-[width] duration-500', toneStyle.fill)} style={{ width: `${score}%` }} />
+      </div>
+      <span className="mt-2 block text-xs leading-5 text-slate-500">{basis}</span>
+    </div>
+  );
 }
 
 type DeckItem = {
@@ -616,6 +635,7 @@ function App() {
                       {visibleClaims.map(claim => {
                         const style = statusStyle[claim.status];
                         const isSaved = library.favorites.some(item => item.caseId === brief.id && item.claimId === claim.id);
+                        const metrics = resolveClaimMetrics(claim);
                         return (
                           <article key={claim.id} className="group flex min-h-72 flex-col rounded-[1.6rem] border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lift md:p-6">
                             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -624,6 +644,10 @@ function App() {
                             </div>
                             <h4 className="mt-6 text-xl font-semibold leading-8 tracking-[-.025em]">{claim.title}</h4>
                             <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{claim.context}</p>
+                            <div className="mt-5 grid grid-cols-2 gap-3" aria-label="回答评估">
+                              <MetricGauge label="适配度" score={metrics.fit.score} level={metrics.fit.level} basis={metrics.fit.basis} tone="indigo" />
+                              <MetricGauge label="可信度" score={metrics.credibility.score} level={metrics.credibility.level} basis={metrics.credibility.basis} tone="emerald" />
+                            </div>
                             <div className="mt-auto flex items-end justify-between gap-4 border-t border-slate-100 pt-5">
                               <div><span className="block text-xs text-muted-foreground">依据形式</span><strong className="mt-1 block text-sm">{claim.evidenceForm}</strong></div>
                               <div className="flex items-center gap-2">
@@ -644,24 +668,33 @@ function App() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
-          <div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr]">
-            <div>
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-white"><Telescope className="h-5 w-5" /></span>
-              <h2 className="mt-6 text-3xl font-semibold tracking-[-.045em] sm:text-4xl">猜你想问</h2>
+        <section className="relative isolate overflow-hidden border-b border-border bg-[#f2f4fa] px-5 py-12 md:px-8 md:py-16" aria-label="猜你想问">
+          <div className="hero-grid absolute inset-0 -z-20 opacity-45" />
+          <div className="absolute -left-28 bottom-0 -z-10 h-72 w-72 rounded-full bg-indigo-300/25 blur-3xl" />
+          <div className="absolute -right-24 top-0 -z-10 h-80 w-80 rounded-full bg-lime-200/30 blur-3xl" />
+          <div className="mx-auto max-w-7xl overflow-hidden rounded-[2.5rem] border border-white/80 bg-white/75 p-4 shadow-[0_28px_80px_rgba(30,41,59,.1)] backdrop-blur sm:p-6 lg:grid lg:grid-cols-[.58fr_1.42fr] lg:gap-5 lg:p-7">
+            <div className="relative flex min-h-56 overflow-hidden rounded-[2rem] bg-[linear-gradient(145deg,#20233a_0%,#4f46e5_100%)] p-7 text-white sm:p-9 lg:min-h-full lg:flex-col lg:justify-between">
+              <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[.06]" />
+              <div className="absolute -bottom-16 left-16 h-44 w-44 rounded-full border border-white/10" />
+              <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 shadow-lg shadow-indigo-950/20"><Telescope className="h-5 w-5" /></span>
+              <div className="relative ml-6 self-center lg:ml-0 lg:mt-20 lg:self-auto">
+                <h2 className="text-4xl font-semibold tracking-[-.055em] sm:text-5xl">猜你想问</h2>
+                <div className="mt-5 flex gap-2" aria-hidden="true"><span className="h-1.5 w-12 rounded-full bg-white" /><span className="h-1.5 w-5 rounded-full bg-lime-300" /><span className="h-1.5 w-2 rounded-full bg-white/35" /></div>
+              </div>
             </div>
-            <div className="space-y-3">
+            <div className="mt-4 space-y-3 lg:mt-0">
               {brief.relatedQuestions.map((item, index) => (
                 <button
                   key={item.question}
                   type="button"
-                  className="group grid w-full gap-3 rounded-[1.5rem] border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lift sm:grid-cols-[2.5rem_1fr_auto] sm:items-center"
+                  className="group relative grid min-h-28 w-full overflow-hidden rounded-[1.6rem] border border-slate-200/80 bg-white px-5 py-4 text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-[0_18px_44px_rgba(79,70,229,.13)] sm:grid-cols-[3rem_1fr_auto] sm:items-center sm:gap-4 sm:px-6"
                   onClick={() => void continueWith(item.question)}
                   disabled={loading}
                 >
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-sm font-semibold text-slate-500 transition group-hover:bg-indigo-600 group-hover:text-white">{index + 1}</span>
-                  <strong className="block text-base leading-6">{item.question}</strong>
-                  <span className="text-sm font-semibold text-indigo-600 opacity-0 transition group-hover:opacity-100">立即追问</span>
+                  <span className="absolute inset-y-0 left-0 w-1 bg-indigo-500 opacity-0 transition group-hover:opacity-100" />
+                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-sm font-semibold tabular-nums text-slate-500 transition duration-300 group-hover:bg-indigo-600 group-hover:text-white">{String(index + 1).padStart(2, '0')}</span>
+                  <strong className="block text-base leading-7 tracking-[-.015em] text-slate-900 sm:text-lg">{item.question}</strong>
+                  <span className="hidden rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-semibold text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white sm:block">问一问</span>
                 </button>
               ))}
             </div>

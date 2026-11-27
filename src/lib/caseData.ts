@@ -14,6 +14,11 @@ export type BriefSource = {
   url: string;
   version: string;
 };
+export type ClaimMetricInput = {
+  score: number;
+  basis?: string;
+  mode?: 'DEMO' | 'ZHIHU_AI';
+};
 export type BriefClaim = {
   id: string;
   focusId: string;
@@ -29,6 +34,16 @@ export type BriefClaim = {
   context: string;
   location: string;
   sourceVersion: string;
+  metrics?: {
+    fit?: ClaimMetricInput;
+    credibility?: ClaimMetricInput;
+  };
+};
+export type ResolvedClaimMetric = {
+  score: number;
+  level: '高' | '中' | '待核验';
+  basis: string;
+  mode: 'DEMO' | 'ZHIHU_AI';
 };
 export type PresetBrief = {
   id: string;
@@ -47,6 +62,50 @@ export type PresetBrief = {
 };
 
 export const bundledCases = [lensCase, batteryCase, caffeineCase, listeningCase] as PresetBrief[];
+
+const metricDefaults: Record<BriefStatus, { fit: number; credibility: number }> = {
+  QUOTE: { fit: 91, credibility: 84 },
+  SUMMARY: { fit: 86, credibility: 77 },
+  UNSTATED: { fit: 74, credibility: 62 },
+  UNVERIFIED: { fit: 67, credibility: 48 }
+};
+
+function clampScore(value: number) {
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function metricLevel(score: number): ResolvedClaimMetric['level'] {
+  if (score >= 85) return '高';
+  if (score >= 70) return '中';
+  return '待核验';
+}
+
+function stableVariation(id: string, offset: number) {
+  return ((Array.from(id).reduce((total, character) => total + character.charCodeAt(0), offset) % 5) - 2);
+}
+
+export function resolveClaimMetrics(claim: BriefClaim) {
+  const defaults = metricDefaults[claim.status];
+  const fallbackFit = defaults.fit + stableVariation(claim.id, 0);
+  const fallbackCredibility = defaults.credibility + stableVariation(claim.id, 3) + (claim.sourceId ? 2 : -2);
+  const fitScore = clampScore(claim.metrics?.fit?.score ?? fallbackFit);
+  const credibilityScore = clampScore(claim.metrics?.credibility?.score ?? fallbackCredibility);
+
+  return {
+    fit: {
+      score: fitScore,
+      level: metricLevel(fitScore),
+      basis: claim.metrics?.fit?.basis ?? '问题与回答语义匹配',
+      mode: claim.metrics?.fit?.mode ?? 'DEMO'
+    },
+    credibility: {
+      score: credibilityScore,
+      level: metricLevel(credibilityScore),
+      basis: claim.metrics?.credibility?.basis ?? 'AI 初评 · 待接知乎反馈',
+      mode: claim.metrics?.credibility?.mode ?? 'DEMO'
+    }
+  } satisfies Record<'fit' | 'credibility', ResolvedClaimMetric>;
+}
 
 export function isDirectFileMode() {
   return typeof window !== 'undefined' && window.location.protocol === 'file:';

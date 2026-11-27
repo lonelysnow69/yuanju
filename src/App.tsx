@@ -44,6 +44,7 @@ import {
   BriefStatus,
   PresetBrief,
   bundledCases,
+  findPresetBrief,
   generatePresetBrief,
   loadPresetBriefs
 } from '@/lib/caseData';
@@ -53,6 +54,14 @@ import {
   loadExploreData,
   recordExploreSearch
 } from '@/lib/explore';
+import {
+  RecentSearchItem,
+  attachRecentSearchCase,
+  loadRecentSearches,
+  recentSearchId,
+  recordRecentSearch,
+  saveRecentSearches
+} from '@/lib/recentSearches';
 import {
   AuthorUpdate,
   FavoriteItem,
@@ -81,6 +90,8 @@ const caseThemes: Record<string, { base: string; panel: string; accent: string; 
   'safe-listening': { base: '#17233c', panel: '#223253', accent: '#60a5fa', glow: 'rgba(96,165,250,.32)' }
 };
 
+const recentSearchTheme = { base: '#231d3b', panel: '#332b50', accent: '#c4b5fd', glow: 'rgba(167,139,250,.32)' };
+
 const caseIcons = {
   'lens-selection': Telescope,
   'battery-charging': BatteryCharging,
@@ -101,19 +112,26 @@ function formatSavedTime(value: string) {
   return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
-type CaseDeckProps = {
-  cases: PresetBrief[];
-  activeId?: string;
-  onSelect: (item: PresetBrief) => void;
+type DeckItem = {
+  id: string;
+  question: string;
+  brief: PresetBrief | null;
+  isRecent: boolean;
 };
 
-function CaseDeck({ cases, activeId, onSelect }: CaseDeckProps) {
+type CaseDeckProps = {
+  items: DeckItem[];
+  activeId?: string;
+  onSelect: (item: DeckItem) => void;
+};
+
+function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
   const [expanded, setExpanded] = useState(false);
   const [frontHovered, setFrontHovered] = useState(false);
-  const orderedCases = useMemo(() => {
-    const active = cases.find(item => item.id === activeId);
-    return active ? [active, ...cases.filter(item => item.id !== activeId)] : cases;
-  }, [activeId, cases]);
+  const orderedItems = useMemo(() => {
+    const active = items.find(item => item.id === activeId);
+    return active ? [active, ...items.filter(item => item.id !== activeId)] : items;
+  }, [activeId, items]);
 
   function transformFor(index: number) {
     if (!expanded) {
@@ -135,9 +153,16 @@ function CaseDeck({ cases, activeId, onSelect }: CaseDeckProps) {
       onMouseLeave={() => { setExpanded(false); setFrontHovered(false); }}
       data-testid="case-deck"
     >
-      {orderedCases.map((item, index) => {
-        const theme = caseThemes[item.id];
-        const Icon = caseIcons[item.id as keyof typeof caseIcons] ?? BookOpenText;
+      {orderedItems.map((item, index) => {
+        const theme = item.brief ? caseThemes[item.brief.id] : recentSearchTheme;
+        const Icon = item.brief ? (caseIcons[item.brief.id as keyof typeof caseIcons] ?? BookOpenText) : Search;
+        const rows = item.brief
+          ? item.brief.claims.slice(0, 3).map(claim => ({ id: claim.id, title: claim.title, status: claim.status }))
+          : [
+              { id: 'saved', title: '已加入最近四次搜索', status: 'RECENT' },
+              { id: 'pending', title: '在线资料接入后可生成独立简报', status: 'PENDING' },
+              { id: 'retry', title: '点击卡片可再次尝试搜索', status: 'RETRY' }
+            ];
         return (
           <button
             key={item.id}
@@ -163,37 +188,37 @@ function CaseDeck({ cases, activeId, onSelect }: CaseDeckProps) {
               setExpanded(false);
               setFrontHovered(false);
             }}
-            aria-label={`打开案例：${item.title}`}
+            aria-label={`打开案例：${item.question}`}
             aria-pressed={item.id === activeId}
           >
             <div className="absolute -right-16 -top-16 h-44 w-44 rounded-full blur-3xl" style={{ background: theme.glow }} />
             <div className="relative flex h-full flex-col">
               <div className="flex items-center justify-between gap-4">
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-sm font-semibold">
-                  <Icon className="h-4 w-4" style={{ color: theme.accent }} />{item.shortTitle}
+                  <Icon className="h-4 w-4" style={{ color: theme.accent }} />{item.isRecent ? '最近搜索' : item.brief?.shortTitle}
                 </span>
-                <span className="text-sm font-medium tracking-[.14em] text-white/40">{item.category}</span>
+                <span className="text-sm font-medium tracking-[.14em] text-white/40">{item.brief?.category ?? '等待资料'}</span>
               </div>
               <h2 className="mt-7 max-w-md text-[1.75rem] font-semibold leading-[1.18] tracking-[-.04em] sm:text-[2rem]">{item.question}</h2>
               <div className="mt-7 space-y-2.5">
-                {item.claims.slice(0, 3).map(claim => (
-                  <div key={claim.id} className="flex items-center gap-3 rounded-2xl border border-white/10 p-3.5" style={{ background: theme.panel }}>
+                {rows.map(row => (
+                  <div key={row.id} className="flex items-center gap-3 rounded-2xl border border-white/10 p-3.5" style={{ background: theme.panel }}>
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: theme.accent }} />
-                    <span className="min-w-0 flex-1 truncate text-sm text-white/85">{claim.title}</span>
-                    <span className="hidden text-xs font-semibold tracking-wide text-white/40 sm:block">{claim.status}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-white/85">{row.title}</span>
+                    <span className="hidden text-xs font-semibold tracking-wide text-white/40 sm:block">{row.status}</span>
                   </div>
                 ))}
               </div>
               <div className="mt-auto flex items-center justify-between border-t border-white/10 pt-4 text-sm text-white/45">
-                <span>{item.sourceCount} 个来源 · {item.claims.length} 条断言</span>
-                <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4" />可核对</span>
+                <span>{item.brief ? `${item.brief.sourceCount} 个来源 · ${item.brief.claims.length} 条断言` : '0 个来源 · 等待生成'}</span>
+                <span className="flex items-center gap-1.5">{item.brief ? <ShieldCheck className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}{item.brief ? '可核对' : '已记录'}</span>
               </div>
             </div>
           </button>
         );
       })}
       <div className="absolute bottom-0 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white bg-white/90 px-4 py-2 text-sm text-slate-500 shadow-sm backdrop-blur">
-        {expanded ? '点击任一卡片切换简报' : '悬停后方卡片展开案例'}
+        {expanded ? '点击任一卡片切换简报' : '悬停后方卡片展开内容'}
       </div>
     </div>
   );
@@ -215,6 +240,8 @@ function App() {
   const [authorUpdates, setAuthorUpdates] = useState<AuthorUpdate[]>([]);
   const [exploreData, setExploreData] = useState<ExploreData>(() => createSeedExploreData());
   const [activeExploreBoard, setActiveExploreBoard] = useState('all');
+  const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>(() => loadRecentSearches());
+  const [activeDeckId, setActiveDeckId] = useState('');
 
   useEffect(() => {
     loadPresetBriefs()
@@ -255,6 +282,21 @@ function App() {
   const statusCount = new Set(brief.claims.map(claim => claim.status)).size;
   const providerLabels = Array.from(new Set(brief.sources.map(source => source.provider)));
   const savedCount = library.favorites.length + library.history.length;
+  const deckItems = useMemo<DeckItem[]>(() => {
+    const recentItems = recentSearches.map(item => ({
+      id: item.id,
+      question: item.question,
+      brief: (item.caseId ? cases.find(candidate => candidate.id === item.caseId) : undefined)
+        ?? findPresetBrief(item.question, cases)
+        ?? null,
+      isRecent: true
+    }));
+    const representedCases = new Set(recentItems.flatMap(item => item.brief ? [item.brief.id] : []));
+    const defaults = cases
+      .filter(item => !representedCases.has(item.id))
+      .map(item => ({ id: `default:${item.id}`, question: item.question, brief: item, isRecent: false }));
+    return [...recentItems, ...defaults].slice(0, 4);
+  }, [cases, recentSearches]);
   const selectedExploreBoard = exploreData.boards.find(board => board.id === activeExploreBoard) ?? exploreData.boards[0];
   const exploreSplitAt = Math.ceil(selectedExploreBoard.items.length / 2);
   const exploreColumns = [selectedExploreBoard.items.slice(0, exploreSplitAt), selectedExploreBoard.items.slice(exploreSplitAt)].filter(column => column.length);
@@ -262,6 +304,24 @@ function App() {
   function updateLibrary(next: UserLibrary) {
     setLibrary(next);
     saveUserLibrary(next);
+  }
+
+  function rememberRecentSearch(questionText: string, caseId: string | null) {
+    const id = recentSearchId(questionText);
+    setRecentSearches(current => {
+      const next = recordRecentSearch(current, questionText, caseId);
+      saveRecentSearches(next);
+      return next;
+    });
+    setActiveDeckId(id);
+  }
+
+  function connectRecentSearchToCase(questionText: string, caseId: string) {
+    setRecentSearches(current => {
+      const next = attachRecentSearchCase(current, questionText, caseId);
+      saveRecentSearches(next);
+      return next;
+    });
   }
 
   function toggleClaimFavorite(claim: BriefClaim) {
@@ -301,12 +361,23 @@ function App() {
     if (shouldScroll) window.setTimeout(() => document.getElementById('brief')?.scrollIntoView?.({ behavior: 'smooth' }), 420);
   }
 
+  function selectDeckItem(item: DeckItem) {
+    setActiveDeckId(item.id);
+    if (item.brief) {
+      selectCase(item.brief);
+      setQuestion(item.question);
+      return;
+    }
+    void continueWith(item.question);
+  }
+
   async function generateBrief(input: string) {
     const normalized = input.trim();
     if (!normalized) {
       setError('请先输入一个具体问题，或者从右侧案例中选择。');
       return;
     }
+    rememberRecentSearch(normalized, findPresetBrief(normalized, cases)?.id ?? null);
     updateLibrary(recordSearch(library, normalized, cases));
     void recordExploreSearch(normalized).then(result => {
       if (result) setExploreData(result);
@@ -319,6 +390,7 @@ function App() {
     }
     try {
       const result = await generatePresetBrief(normalized);
+      connectRecentSearchToCase(normalized, result.data.id);
       selectCase(result.data, true);
       setQuestion(normalized);
     } catch (caught) {
@@ -382,7 +454,7 @@ function App() {
           <div className="absolute -right-20 bottom-0 -z-10 h-96 w-96 rounded-full bg-lime-200/35 blur-3xl" />
           <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:px-8 md:py-20 lg:grid-cols-[.94fr_1.06fr] lg:items-center lg:py-24">
             <div>
-              <Badge variant="outline" className="mb-7 border-indigo-200 bg-white/80 px-3 py-1.5 text-indigo-700"><Sparkles className="mr-1.5 h-3.5 w-3.5" />4 个可交互固定案例</Badge>
+              <Badge variant="outline" className="mb-7 border-indigo-200 bg-white/80 px-3 py-1.5 text-indigo-700"><Sparkles className="mr-1.5 h-3.5 w-3.5" />最近 4 次搜索动态更新</Badge>
               <h1 className="max-w-3xl text-5xl font-semibold leading-[1.04] tracking-[-0.065em] text-[#11131a] sm:text-6xl lg:text-7xl">结论很快，<br /><span className="text-indigo-600">前提要看清。</span></h1>
               <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-600 md:text-xl">输入问题，或从案例卡片里挑一个。前提把结论、条件和原始来源放回同一份简报。</p>
 
@@ -409,7 +481,7 @@ function App() {
               </div>
             </div>
 
-            <CaseDeck cases={cases} activeId={brief.id} onSelect={selectCase} />
+            <CaseDeck items={deckItems} activeId={activeDeckId} onSelect={selectDeckItem} />
           </div>
         </section>
 
@@ -459,15 +531,23 @@ function App() {
                     {exploreColumns.map((column, columnIndex) => (
                       <div key={`${selectedExploreBoard.id}-${columnIndex}`} className="space-y-2">
                         {column.map(item => (
-                          <div key={item.id} className="group flex min-h-[4.5rem] items-center gap-4 rounded-2xl border border-transparent px-3 py-3 transition hover:border-white/10 hover:bg-white/[.05]" role="listitem">
-                            <span className={cn(
-                              'grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-semibold tabular-nums',
-                              item.rank <= 3 ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-950/30' : 'bg-white/[.06] text-white/45'
-                            )}>{String(item.rank).padStart(2, '0')}</span>
-                            <div className="min-w-0 flex-1">
-                              <strong className="block text-[15px] leading-6 text-white/90 transition group-hover:text-white">{item.question}</strong>
-                              {selectedExploreBoard.id === 'all' && <span className="mt-1 block text-xs text-white/35">{item.categoryLabel}</span>}
-                            </div>
+                          <div key={item.id} role="listitem">
+                            <button
+                              type="button"
+                              className="group flex min-h-[4.5rem] w-full items-center gap-4 rounded-2xl border border-transparent px-3 py-3 text-left transition hover:border-white/10 hover:bg-white/[.05] focus-visible:border-indigo-400 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60"
+                              onClick={() => void continueWith(item.question)}
+                              disabled={loading}
+                              aria-label={`搜索热榜问题：${item.question}`}
+                            >
+                              <span className={cn(
+                                'grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-semibold tabular-nums',
+                                item.rank <= 3 ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-950/30' : 'bg-white/[.06] text-white/45'
+                              )}>{String(item.rank).padStart(2, '0')}</span>
+                              <span className="min-w-0 flex-1">
+                                <strong className="block text-[15px] leading-6 text-white/90 transition group-hover:text-white">{item.question}</strong>
+                                {selectedExploreBoard.id === 'all' && <span className="mt-1 block text-xs text-white/35">{item.categoryLabel}</span>}
+                              </span>
+                            </button>
                           </div>
                         ))}
                       </div>

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { bundledCases } from './lib/caseData';
+import { RECENT_SEARCHES_KEY } from './lib/recentSearches';
 import { USER_LIBRARY_KEY, emptyUserLibrary, toggleFollow } from './lib/userLibrary';
 
 describe('App', () => {
@@ -45,6 +46,22 @@ describe('App', () => {
     fireEvent.click(within(explore).getByRole('tab', { name: /日常生活/ }));
     expect(within(explore).getAllByRole('listitem')).toHaveLength(3);
     expect(within(explore).getByRole('tabpanel', { name: '日常生活热榜' })).toBeInTheDocument();
+  });
+
+  it('searches a ranked question and moves it into the recent four-card deck', async () => {
+    renderApp();
+
+    const explore = await screen.findByRole('region', { name: '探索热榜' });
+    fireEvent.click(within(explore).getByRole('button', { name: '搜索热榜问题：手机整夜充电会伤电池吗？' }));
+
+    expect(screen.getByRole('textbox', { name: '输入问题' })).toHaveValue('手机整夜充电会伤电池吗？');
+    expect(screen.getByRole('button', { name: /检索资料/ })).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /打开案例：/ })).toHaveLength(4);
+
+    const recentCard = await screen.findByRole('button', { name: '打开案例：手机整夜充电会伤电池吗？' });
+    expect(within(recentCard).getByText('最近搜索')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '生成简报' })).toBeEnabled());
+    expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(1);
   });
 
   it('submits a related question immediately and keeps it in the question field', async () => {

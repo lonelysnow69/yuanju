@@ -59,10 +59,14 @@ export async function loadPresetBriefs(): Promise<PresetBrief[]> {
   return response.json();
 }
 
-export async function generatePresetBrief(question: string) {
+export function findPresetBrief(question: string, cases: PresetBrief[] = bundledCases) {
   const normalized = normalizeQuestion(question);
-  const matched = bundledCases.find(item => [item.question, item.title, ...item.relatedQuestions.map(entry => entry.question)]
+  return cases.find(item => [item.question, item.title, ...item.relatedQuestions.map(entry => entry.question)]
     .some(candidate => normalizeQuestion(candidate) === normalized));
+}
+
+export async function generatePresetBrief(question: string) {
+  const matched = findPresetBrief(question);
   if (matched) return { ok: true, mode: 'PRESET', data: matched } as const;
   if (isDirectFileMode()) {
     throw new Error('当前只支持页面中的固定案例与关联问题；在线检索将在知乎授权后开放。');

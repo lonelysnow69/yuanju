@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildBrief, getLanAddresses, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
+const { buildBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
 const { createExploreStore } = require('../server/explore');
 
 test('fixed case returns a preset brief', () => {
@@ -63,6 +63,14 @@ test('built assets are served with browser-executable MIME types', () => {
   assert.equal(mimeFor('index.html'), 'text/html; charset=utf-8');
   assert.equal(mimeFor('assets/app.js'), 'text/javascript; charset=utf-8');
   assert.equal(mimeFor('assets/app.css'), 'text/css; charset=utf-8');
+});
+
+test('all navigation pages use the SPA entry point on direct visits', () => {
+  assert.equal(isSpaRoute('/'), true);
+  assert.equal(isSpaRoute('/explore'), true);
+  assert.equal(isSpaRoute('/brief'), true);
+  assert.equal(isSpaRoute('/assets/app.js'), false);
+  assert.equal(isSpaRoute('/unknown'), false);
 });
 
 test('explore starts at zero and exposes rank without search counts', t => {

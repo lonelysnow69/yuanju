@@ -5,29 +5,23 @@ import {
   BookOpenText,
   Bookmark,
   BookmarkCheck,
-  Check,
   CircleAlert,
   Clock3,
   Coffee,
   Compass,
-  FileCheck2,
   FileSearch,
   Fingerprint,
   Flame,
-  GitCompareArrows,
   Headphones,
   History,
-  Layers3,
   Link2,
   LoaderCircle,
   Quote,
-  ScanSearch,
   Search,
   ShieldCheck,
   Sparkles,
   Telescope,
   Trash2,
-  TrendingUp,
   UserCheck,
   UserPlus,
   UserRound
@@ -99,14 +93,17 @@ const caseIcons = {
   'safe-listening': Headphones
 } as const;
 
-const workflow = [
-  { icon: ScanSearch, title: '找资料', description: '记录来源与版本' },
-  { icon: Layers3, title: '拆断言', description: '分开事实与体验' },
-  { icon: GitCompareArrows, title: '核前提', description: '检查对象与场景' },
-  { icon: FileCheck2, title: '出简报', description: '保留依据和缺口' }
-];
-
 const delay = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+type AppPage = 'search' | 'explore' | 'brief';
+
+const pagePaths: Record<AppPage, string> = { search: '/', explore: '/explore', brief: '/brief' };
+
+function pageFromPath(pathname: string): AppPage {
+  if (pathname.endsWith('/explore')) return 'explore';
+  if (pathname.endsWith('/brief')) return 'brief';
+  return 'search';
+}
 
 function formatSavedTime(value: string) {
   return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
@@ -225,6 +222,7 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
 }
 
 function App() {
+  const [page, setPage] = useState<AppPage>(() => pageFromPath(window.location.pathname));
   const [cases, setCases] = useState<PresetBrief[]>(bundledCases);
   const [brief, setBrief] = useState<PresetBrief>(bundledCases[0]);
   const [question, setQuestion] = useState('');
@@ -250,6 +248,15 @@ function App() {
         setBrief(current => data.find(item => item.id === current.id) ?? data[0]);
       })
       .catch(() => setCases(bundledCases));
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setPage(pageFromPath(window.location.pathname));
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   useEffect(() => {
@@ -301,6 +308,14 @@ function App() {
   const exploreSplitAt = Math.ceil(selectedExploreBoard.items.length / 2);
   const exploreColumns = [selectedExploreBoard.items.slice(0, exploreSplitAt), selectedExploreBoard.items.slice(exploreSplitAt)].filter(column => column.length);
 
+  function navigateTo(nextPage: AppPage) {
+    if (window.location.protocol !== 'file:' && window.location.pathname !== pagePaths[nextPage]) {
+      window.history.pushState({}, '', pagePaths[nextPage]);
+    }
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function updateLibrary(next: UserLibrary) {
     setLibrary(next);
     saveUserLibrary(next);
@@ -337,7 +352,7 @@ function App() {
     const targetCase = cases.find(entry => entry.id === item.caseId);
     const targetClaim = targetCase?.claims.find(claim => claim.id === item.claimId);
     if (!targetCase || !targetClaim) return;
-    selectCase(targetCase, false);
+    selectCase(targetCase, true);
     setProfileOpen(false);
     window.setTimeout(() => setSelectedClaim(targetClaim), 180);
   }
@@ -352,13 +367,13 @@ function App() {
     }
   }
 
-  function selectCase(item: PresetBrief, shouldScroll = true) {
+  function selectCase(item: PresetBrief, showBrief = true) {
     setBrief(item);
     setQuestion(item.question);
     setActiveFocus('all');
     setSelectedClaim(null);
     setError(null);
-    if (shouldScroll) window.setTimeout(() => document.getElementById('brief')?.scrollIntoView?.({ behavior: 'smooth' }), 420);
+    if (showBrief) navigateTo('brief');
   }
 
   function selectDeckItem(item: DeckItem) {
@@ -403,13 +418,13 @@ function App() {
   function openActiveCase() {
     setQuestion(brief.question);
     setError(null);
-    document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth' });
+    navigateTo('brief');
   }
 
   async function continueWith(questionText: string) {
     if (loading) return;
     setQuestion(questionText);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('search');
     await generateBrief(questionText);
   }
 
@@ -432,23 +447,27 @@ function App() {
       )}
       <header className="sticky top-0 z-50 border-b border-white/60 bg-[#f6f7fb]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-5 md:px-8">
-          <a href="#top" className="flex items-center gap-3" aria-label="前提首页">
+          <button type="button" className="flex items-center gap-3" aria-label="前提首页" onClick={() => navigateTo('search')}>
             <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#171821] text-white shadow-lg shadow-indigo-950/10"><Fingerprint className="h-5 w-5" /></span>
-            <span><strong className="block text-lg tracking-tight">前提</strong><span className="hidden text-xs text-muted-foreground sm:block">可核对的知识简报</span></span>
-          </a>
+            <strong className="hidden text-lg tracking-tight sm:block">前提</strong>
+          </button>
           <nav className="flex items-center gap-1" aria-label="主导航">
-            <a href="#brief" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">案例简报</a>
-            <a href="#explore" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">探索</a>
-            <a href="#questions" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">关联问题</a>
-            <a href="#workflow" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">工作方式</a>
+            {([['search', '搜索'], ['explore', '探索'], ['brief', '简报']] as const).map(([target, label]) => (
+              <button
+                key={target}
+                type="button"
+                aria-current={page === target ? 'page' : undefined}
+                className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', page === target ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-500 hover:bg-white/70 hover:text-slate-950')}
+                onClick={() => navigateTo(target)}
+              >{label}</button>
+            ))}
             <Button variant="ghost" size="sm" className="relative" onClick={() => setProfileOpen(true)}><UserRound className="mr-1.5 h-4 w-4" />我的{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
-            <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={openActiveCase}>查看当前案例</Button>
           </nav>
         </div>
       </header>
 
-      <main id="top">
-        <section className="relative isolate border-b border-border/70">
+      <main>
+        {page === 'search' && <section className="relative isolate min-h-[calc(100vh-4.5rem)] border-b border-border/70">
           <div className="hero-grid absolute inset-0 -z-20" />
           <div className="absolute -left-32 top-16 -z-10 h-80 w-80 rounded-full bg-violet-300/25 blur-3xl" />
           <div className="absolute -right-20 bottom-0 -z-10 h-96 w-96 rounded-full bg-lime-200/35 blur-3xl" />
@@ -456,7 +475,7 @@ function App() {
             <div>
               <Badge variant="outline" className="mb-7 border-indigo-200 bg-white/80 px-3 py-1.5 text-indigo-700"><Sparkles className="mr-1.5 h-3.5 w-3.5" />最近 4 次搜索动态更新</Badge>
               <h1 className="max-w-3xl text-5xl font-semibold leading-[1.04] tracking-[-0.065em] text-[#11131a] sm:text-6xl lg:text-7xl">结论很快，<br /><span className="text-indigo-600">前提要看清。</span></h1>
-              <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-600 md:text-xl">输入问题，或从案例卡片里挑一个。前提把结论、条件和原始来源放回同一份简报。</p>
+              <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-600 md:text-xl">输入问题，生成一份可以回到原文核对的简报。</p>
 
               <form className="mt-9 rounded-[1.7rem] border border-white/80 bg-white/90 p-2 shadow-lift backdrop-blur md:flex md:items-center md:gap-2" onSubmit={event => { event.preventDefault(); generateBrief(question); }}>
                 <div className="flex min-w-0 flex-1 items-center gap-2 px-2">
@@ -475,30 +494,20 @@ function App() {
                 </div>
               )}
 
-              <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-500">
-                <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" />固定案例无需密钥</span>
-                <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" />来源可直接打开</span>
-              </div>
             </div>
 
             <CaseDeck items={deckItems} activeId={activeDeckId} onSelect={selectDeckItem} />
           </div>
-        </section>
+        </section>}
 
-        <section id="explore" className="relative overflow-hidden bg-[#171923] text-white" aria-label="探索热榜">
+        {page === 'explore' && <section className="relative min-h-[calc(100vh-4.5rem)] overflow-hidden bg-[#171923] text-white" aria-label="探索热榜">
           <div className="absolute -left-32 top-12 h-80 w-80 rounded-full bg-indigo-600/20 blur-3xl" />
           <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl" />
           <div className="relative mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
             <div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:items-start">
               <div className="lg:sticky lg:top-28">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-500 text-white shadow-lg shadow-indigo-950/30"><Compass className="h-5 w-5" /></span>
-                <p className="mt-6 text-sm font-semibold uppercase tracking-[.18em] text-indigo-300">Explore</p>
-                <h2 className="mt-3 max-w-md text-3xl font-semibold tracking-[-.045em] sm:text-5xl">大家最近都在寻找什么？</h2>
-                <p className="mt-5 max-w-md text-base leading-8 text-white/60">相近问法会合并成一个更清晰的问题。页面只展示热度名次，不公开具体搜索次数。</p>
-                <div className="mt-7 rounded-2xl border border-white/10 bg-white/[.05] p-4 text-sm leading-6 text-white/55">
-                  <strong className="flex items-center gap-2 text-white"><TrendingUp className="h-4 w-4 text-indigo-300" />排名如何变化</strong>
-                  <p className="mt-2">示例问题的初始次数均为 0；真实搜索开始后，问题与分类都会按累计热度自动重排。</p>
-                </div>
+                <h1 className="mt-6 max-w-md text-3xl font-semibold tracking-[-.045em] sm:text-5xl">大家最近都在寻找什么？</h1>
               </div>
 
               <div className="min-w-0">
@@ -557,15 +566,13 @@ function App() {
               </div>
             </div>
           </div>
-        </section>
+        </section>}
 
-        <section id="brief" className="border-b border-border bg-white/65">
+        {page === 'brief' && <>
+        <section className="min-h-[calc(100vh-4.5rem)] border-b border-border bg-white/65">
           <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
             <div className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[.18em] text-indigo-600">Active brief · {brief.category}</p>
-                <h2 className="mt-3 text-3xl font-semibold tracking-[-.045em] sm:text-5xl">{brief.shortTitle}简报</h2>
-              </div>
+              <h1 className="text-3xl font-semibold tracking-[-.045em] sm:text-5xl">{brief.shortTitle}简报</h1>
               <div className="flex flex-wrap gap-2">
                 {providerLabels.map(provider => <span key={provider} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600">{provider}</span>)}
               </div>
@@ -627,13 +634,11 @@ function App() {
           </div>
         </section>
 
-        <section id="questions" className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+        <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
           <div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr]">
             <div>
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-white"><Telescope className="h-5 w-5" /></span>
-              <p className="mt-6 text-sm font-semibold uppercase tracking-[.18em] text-indigo-600">Question paths</p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-[-.045em] sm:text-4xl">一个问题，会自然长出下一组问题。</h2>
-              <p className="mt-5 leading-8 text-muted-foreground">不重复当前结论，而是沿着它还没解决的条件继续追问。</p>
+              <h2 className="mt-6 text-3xl font-semibold tracking-[-.045em] sm:text-4xl">继续追问</h2>
             </div>
             <div className="space-y-3">
               {brief.relatedQuestions.map((item, index) => (
@@ -645,47 +650,20 @@ function App() {
                   disabled={loading}
                 >
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-sm font-semibold text-slate-500 transition group-hover:bg-indigo-600 group-hover:text-white">{index + 1}</span>
-                  <span><strong className="block text-base leading-6">{item.question}</strong><span className="mt-1 block text-sm leading-6 text-muted-foreground">{item.note}</span></span>
+                  <strong className="block text-base leading-6">{item.question}</strong>
                   <span className="text-sm font-semibold text-indigo-600 opacity-0 transition group-hover:opacity-100">立即追问</span>
                 </button>
               ))}
             </div>
           </div>
         </section>
-
-        <section id="workflow" className="relative overflow-hidden bg-[#171923] text-white">
-          <div className="absolute left-1/2 top-0 h-80 w-80 -translate-x-1/2 rounded-full bg-indigo-600/20 blur-3xl" />
-          <div className="relative mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-20">
-            <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-              <div><p className="text-sm font-semibold uppercase tracking-[.18em] text-indigo-300">How it works</p><h2 className="mt-3 text-3xl font-semibold tracking-[-.045em] sm:text-4xl">四步，不绕弯。</h2></div>
-              <p className="max-w-xl text-base leading-7 text-white/55">AI 做整理，来源负责被核对；两者在页面上始终分开。</p>
-            </div>
-            <div className="mt-10 grid gap-px overflow-hidden rounded-[2rem] border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-              {workflow.map(({ icon: Icon, title, description }) => (
-                <article key={title} className="group bg-[#171923] p-6 transition hover:bg-white/[.05]">
-                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/[.07] text-indigo-300 transition group-hover:bg-indigo-500 group-hover:text-white"><Icon className="h-5 w-5" /></span>
-                  <h3 className="mt-7 text-lg font-semibold">{title}</h3><p className="mt-2 text-sm text-white/45">{description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
-          <div className="relative overflow-hidden rounded-[2.3rem] bg-indigo-600 px-6 py-10 text-white shadow-[0_30px_80px_rgba(79,70,229,.25)] sm:px-10 md:py-14 lg:px-14">
-            <div className="absolute -right-16 -top-28 h-80 w-80 rounded-full border-[55px] border-white/[.07]" />
-            <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
-              <div><Badge className="border-white/15 bg-white/10 text-white">当前阶段 · MVP</Badge><h2 className="mt-5 max-w-3xl text-3xl font-semibold tracking-[-.045em] sm:text-5xl">四个案例先把体验做实。</h2><p className="mt-5 max-w-2xl leading-7 text-indigo-100">知乎授权接入后，再把固定整理扩展为实时检索。</p></div>
-              <Button size="lg" variant="secondary" className="w-full bg-white text-indigo-700 hover:bg-indigo-50 lg:w-auto" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>浏览案例卡片</Button>
-            </div>
-          </div>
-        </section>
+        </>}
       </main>
 
       <footer className="border-t border-border bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between md:px-8">
-          <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#171821] text-white"><Fingerprint className="h-4 w-4" /></span><span><strong className="block text-slate-950">前提</strong>可核对的知识简报</span></div>
-          <span>固定案例已开放 · 在线检索等待知乎授权</span>
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 py-6 md:px-8">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#171821] text-white"><Fingerprint className="h-4 w-4" /></span>
+          <strong className="text-slate-950">前提</strong>
         </div>
       </footer>
 
@@ -707,7 +685,7 @@ function App() {
               {library.history.length ? <div className="space-y-3">
                 {library.history.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4">
                   <div className="flex items-start gap-3"><span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><Clock3 className="h-4 w-4" /></span><div className="min-w-0 flex-1"><strong className="block text-sm leading-6">{item.question}</strong><span className="mt-1 block text-xs text-muted-foreground">{formatSavedTime(item.searchedAt)}</span></div></div>
-                  <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => updateLibrary({ ...library, history: library.history.filter(entry => entry.id !== item.id) })} aria-label={`删除搜索记录：${item.question}`}><Trash2 className="mr-1.5 h-4 w-4" />删除</Button><Button size="sm" variant="secondary" onClick={() => { setQuestion(item.question); setProfileOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>再次提问</Button></div>
+                  <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => updateLibrary({ ...library, history: library.history.filter(entry => entry.id !== item.id) })} aria-label={`删除搜索记录：${item.question}`}><Trash2 className="mr-1.5 h-4 w-4" />删除</Button><Button size="sm" variant="secondary" onClick={() => { setQuestion(item.question); setProfileOpen(false); navigateTo('search'); }}>再次提问</Button></div>
                 </article>)}
               </div> : <div className="rounded-3xl border border-dashed border-slate-300 p-9 text-center"><History className="mx-auto h-6 w-6 text-slate-400" /><strong className="mt-3 block">还没有个人搜索记录</strong><p className="mt-2 text-sm leading-6 text-muted-foreground">输入案例之外的问题后，会自动出现在这里。</p></div>}
             </TabsContent>

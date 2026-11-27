@@ -15,6 +15,10 @@ const HOST = process.env.HOST || '::';
 const PRESET_QUESTION = '只带一支镜头，怎么选？';
 const exploreStore = createExploreStore();
 
+function isSpaRoute(pathname) {
+  return pathname === '/' || pathname === '/explore' || pathname === '/brief';
+}
+
 function readCases() {
   return CASE_FILES.map(file => JSON.parse(fs.readFileSync(path.join(CASE_DIR, file), 'utf8')));
 }
@@ -129,7 +133,7 @@ function createServer(options = {}) {
     if (url.pathname === '/api/brief' && req.method === 'GET') return sendJson(res, 200, buildBrief(url.searchParams.get('question')));
     if (url.pathname === '/api/brief' && req.method !== 'GET') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
 
-    const requested = url.pathname === '/' ? '/index.html' : url.pathname;
+    const requested = isSpaRoute(url.pathname) ? '/index.html' : url.pathname;
     const safePath = path.normalize(path.join(PUBLIC_DIR, requested));
     if (!safePath.startsWith(PUBLIC_DIR)) return sendText(res, 403, 'Forbidden', 'text/plain; charset=utf-8');
     if (!fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) return sendText(res, 404, 'Not found', 'text/plain; charset=utf-8');
@@ -157,4 +161,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildBrief, createServer, exploreStore, getLanAddresses, mimeFor, readCases, PRESET_QUESTION };
+module.exports = { buildBrief, createServer, exploreStore, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };

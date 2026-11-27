@@ -19,14 +19,25 @@ export type ClaimMetricInput = {
   basis?: string;
   mode?: 'DEMO' | 'ZHIHU_AI';
   factors?: Partial<CredibilityFactors>;
+  signals?: CredibilitySignals;
 };
 export type CredibilityFactorKey = 'ai' | 'comments' | 'favorites' | 'shares';
 export type CredibilityFactors = Record<CredibilityFactorKey, number>;
+export type CredibilitySignals = {
+  aiScore: number;
+  positiveComments: number;
+  negativeComments: number;
+  favorites: number;
+  shares: number;
+  favoriteBenchmark: number;
+  shareBenchmark: number;
+};
 export type ResolvedCredibilityFactor = {
   key: CredibilityFactorKey;
   label: string;
   score: number;
   weight: number;
+  contribution: number;
 };
 export type BriefClaim = {
   id: string;
@@ -120,9 +131,33 @@ export function calculateCredibility(factors: CredibilityFactors) {
     .reduce((total, key) => total + clampScore(factors[key]) * CREDIBILITY_WEIGHTS[key], 0));
 }
 
+export function scoreCommentFeedback(positiveComments: number, negativeComments: number) {
+  const positive = Math.max(0, positiveComments);
+  const negative = Math.max(0, negativeComments);
+  // Add a small 3:2 prior so a handful of comments cannot push credibility to 0 or 100.
+  return clampScore(((positive + 3) / (positive + negative + 5)) * 100);
+}
+
+export function scoreEngagementCount(count: number, benchmark: number) {
+  const safeCount = Math.max(0, count);
+  const safeBenchmark = Math.max(1, benchmark);
+  return clampScore((Math.log1p(safeCount) / Math.log1p(safeBenchmark)) * 100);
+}
+
+export function factorsFromCredibilitySignals(signals: CredibilitySignals): CredibilityFactors {
+  return {
+    ai: clampScore(signals.aiScore),
+    comments: scoreCommentFeedback(signals.positiveComments, signals.negativeComments),
+    favorites: scoreEngagementCount(signals.favorites, signals.favoriteBenchmark),
+    shares: scoreEngagementCount(signals.shares, signals.shareBenchmark)
+  };
+}
+
 function resolveCredibilityFactors(claim: BriefClaim, explicitScore?: number) {
   const keys = Object.keys(CREDIBILITY_WEIGHTS) as CredibilityFactorKey[];
   const sourceFactors = claim.metrics?.credibility?.factors;
+  const sourceSignals = claim.metrics?.credibility?.signals;
+  if (sourceSignals) return factorsFromCredibilitySignals(sourceSignals);
   const fallback = explicitScore === undefined
     ? credibilityFactorDefaults[claim.status]
     : { ai: explicitScore, comments: explicitScore, favorites: explicitScore, shares: explicitScore };
@@ -145,7 +180,8 @@ export function resolveClaimMetrics(claim: BriefClaim) {
     key,
     label: credibilityFactorLabels[key],
     score: credibilityFactors[key],
-    weight: CREDIBILITY_WEIGHTS[key]
+    weight: CREDIBILITY_WEIGHTS[key],
+    contribution: Math.round(credibilityFactors[key] * CREDIBILITY_WEIGHTS[key] * 10) / 10
   }));
 
   return {

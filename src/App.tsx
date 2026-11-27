@@ -129,8 +129,11 @@ function MetricGauge({ label, score, level, basis, tone, factors }: { label: str
         <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-slate-200/80 pt-3" aria-label="可信度加权明细">
           {factors.map(factor => (
             <div key={factor.key} className="rounded-xl bg-white px-2.5 py-2">
-              <span className="block whitespace-nowrap text-[11px] font-medium text-slate-500">{factor.label} {Math.round(factor.weight * 100)}%</span>
-              <strong className="mt-0.5 block text-sm tabular-nums text-slate-800">{factor.score}</strong>
+              <span className="block whitespace-nowrap text-xs font-medium text-slate-500">{factor.label} {Math.round(factor.weight * 100)}%</span>
+              <div className="mt-1 flex items-baseline justify-between gap-2 tabular-nums">
+                <strong className="text-sm text-slate-800">{factor.score} 分</strong>
+                <span className="text-xs text-slate-400">贡献 {factor.contribution}</span>
+              </div>
             </div>
           ))}
         </div>
@@ -673,7 +676,7 @@ function App() {
                             </div>
                             <h4 className="mt-6 text-xl font-semibold leading-8 tracking-[-.025em]">{claim.title}</h4>
                             <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{claim.context}</p>
-                            <div className="mt-5 grid grid-cols-2 gap-3" aria-label="回答评估">
+                            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="回答评估">
                               <MetricGauge label="适配度" score={metrics.fit.score} level={metrics.fit.level} basis={metrics.fit.basis} tone="indigo" />
                               <MetricGauge label="可信度" score={metrics.credibility.score} level={metrics.credibility.level} basis={metrics.credibility.basis} tone="emerald" factors={metrics.credibility.factors} />
                             </div>

@@ -179,11 +179,17 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: '关键词探索' })).toBeInTheDocument();
     const canvas = screen.getByTestId('keyword-tree-canvas');
     expect(within(canvas).getAllByRole('button')).toHaveLength(6);
+    const initialRelatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
+    expect(within(initialRelatedPanel).getAllByRole('link')).toHaveLength(5);
+    fireEvent.click(within(initialRelatedPanel).getByRole('button', { name: '探索更多' }));
+    expect(within(initialRelatedPanel).getAllByRole('link').length).toBeGreaterThan(5);
+    expect(within(initialRelatedPanel).getByText('到底线了')).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('textbox', { name: '输入根关键词' }), { target: { value: '咖啡' } });
     fireEvent.click(screen.getByRole('button', { name: '新建探索树' }));
     expect(screen.getByRole('textbox', { name: '探索树名称' })).toHaveValue('咖啡');
     expect(within(canvas).getAllByRole('button')).toHaveLength(6);
+    expect(within(screen.getByRole('complementary', { name: '关键词关联内容' })).getAllByRole('link')).toHaveLength(5);
 
     const caffeineNode = within(canvas).getByRole('button', { name: /咖啡因/ });
     fireEvent.mouseEnter(caffeineNode);

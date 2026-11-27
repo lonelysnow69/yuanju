@@ -143,6 +143,5 @@ export function relatedPostsForPath(path: KeywordNode[], cases: PresetBrief[]): 
 
   const deduped = Array.from(new Map(posts.map(post => [post.url, post])).values());
   return deduped
-    .sort((left, right) => right.score - left.score || Number(right.provider === '知乎') - Number(left.provider === '知乎'))
-    .slice(0, 5);
+    .sort((left, right) => right.score - left.score || Number(right.provider === '知乎') - Number(left.provider === '知乎'));
 }

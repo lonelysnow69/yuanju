@@ -35,7 +35,9 @@ describe('keyword exploration trees', () => {
 
     const path = findNodePath(tree.root, tree.root.children[0].id) || [];
     const posts = relatedPostsForPath(path, bundledCases);
-    expect(posts.length).toBeGreaterThan(0);
+    const uniqueSourceCount = new Set(bundledCases.flatMap(item => item.sources.map(source => source.url))).size;
+    expect(posts).toHaveLength(uniqueSourceCount);
+    expect(posts.length).toBeGreaterThan(5);
     expect(posts[0].url).toMatch(/^https:\/\//);
   });
 });

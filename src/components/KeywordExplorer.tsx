@@ -64,13 +64,18 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const [rootKeyword, setRootKeyword] = useState('');
   const [customKeyword, setCustomKeyword] = useState('');
   const [treeName, setTreeName] = useState(() => trees[0]?.name || '');
+  const [visiblePostCount, setVisiblePostCount] = useState(5);
 
   const activeTree = trees.find(tree => tree.id === activeTreeId) ?? trees[0];
   const activePath = useMemo(() => activeTree ? (findNodePath(activeTree.root, activeNodeId) ?? [activeTree.root]) : [], [activeNodeId, activeTree]);
   const activeNode = activePath.at(-1);
   const posts = useMemo(() => relatedPostsForPath(activePath, cases), [activePath, cases]);
+  const visiblePosts = posts.slice(0, visiblePostCount);
+  const hasMorePosts = visiblePostCount < posts.length;
 
   useEffect(() => saveKeywordTrees(trees), [trees]);
+
+  useEffect(() => setVisiblePostCount(5), [activeNodeId, activeTreeId]);
 
   useEffect(() => {
     if (!activeTree) {
@@ -189,10 +194,10 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
             )}
           </main>
 
-          <aside className="overflow-hidden rounded-[2rem] border border-slate-200/80 bg-[#171923] text-white shadow-[0_25px_70px_rgba(15,23,42,.22)] lg:sticky lg:top-24" aria-label="关键词关联内容">
+          <aside className="flex max-h-[calc(100svh-6.5rem)] flex-col overflow-hidden rounded-[2rem] border border-slate-200/80 bg-[#171923] text-white shadow-[0_25px_70px_rgba(15,23,42,.22)] lg:sticky lg:top-24 lg:h-[calc(100vh-7rem)]" aria-label="关键词关联内容">
             {activeNode ? (
               <>
-                <div className="border-b border-white/10 p-5">
+                <div className="shrink-0 border-b border-white/10 p-5">
                   <div className="flex flex-wrap items-center gap-1.5 text-xs text-white/45">
                     {activePath.map((node, index) => <span key={node.id} className="flex items-center gap-1.5">{index > 0 && <ChevronRight className="h-3 w-3" />}{node.label}</span>)}
                   </div>
@@ -203,17 +208,24 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
                     <Button type="submit" variant="secondary" size="icon" aria-label="添加自定义子词"><Plus className="h-4 w-4" /></Button>
                   </form>
                 </div>
-                <div className="p-5">
+                <div className="flex min-h-0 flex-1 flex-col p-5">
                   <div className="flex items-center justify-between gap-3"><strong className="text-sm">关联热门内容</strong><Badge className="border-white/10 bg-white/10 text-white/55">路径联合匹配</Badge></div>
                   <p className="mt-2 text-xs leading-5 text-white/40">当前使用案例资料模拟；接入知乎后按实时热度更新。</p>
-                  <div className="mt-4 space-y-2.5">
-                    {posts.map((post, index) => (
+                  <div className="keyword-post-scroll mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain pr-1" aria-label="关联热门帖子" data-testid="related-post-list">
+                    {visiblePosts.map((post, index) => (
                       <a key={post.url} href={post.url} target="_blank" rel="noreferrer" className="group block rounded-2xl border border-white/10 bg-white/[.055] p-4 transition hover:border-indigo-400/60 hover:bg-white/[.09]">
                         <div className="flex items-center justify-between gap-3 text-xs text-white/40"><span>{String(index + 1).padStart(2, '0')} · {post.provider}</span><span>{post.caseTitle}</span></div>
                         <strong className="mt-2 block text-sm leading-6 text-white/85 group-hover:text-white">{post.title}</strong>
                         <span className="mt-2 flex items-center gap-1.5 text-xs text-indigo-300">{post.author}<Link2 className="h-3 w-3" /></span>
                       </a>
                     ))}
+                    {hasMorePosts ? (
+                      <button type="button" className="mx-auto block px-4 py-3 text-xs font-medium text-indigo-300 transition hover:text-indigo-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400" onClick={() => setVisiblePostCount(current => Math.min(current + 10, posts.length))}>探索更多</button>
+                    ) : posts.length > 0 ? (
+                      <p className="py-3 text-center text-xs text-white/35">到底线了</p>
+                    ) : (
+                      <p className="py-6 text-center text-sm text-white/45">暂时没有相关帖子</p>
+                    )}
                   </div>
                 </div>
               </>

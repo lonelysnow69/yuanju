@@ -143,10 +143,20 @@ type CaseDeckProps = {
 function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
   const [expanded, setExpanded] = useState(false);
   const [frontHovered, setFrontHovered] = useState(false);
+  const [frontId, setFrontId] = useState(() => activeId || items[0]?.id || '');
+
+  useEffect(() => {
+    if (activeId && items.some(item => item.id === activeId)) {
+      setFrontId(activeId);
+      return;
+    }
+    if (!items.some(item => item.id === frontId)) setFrontId(items[0]?.id || '');
+  }, [activeId, frontId, items]);
+
   const orderedItems = useMemo(() => {
-    const active = items.find(item => item.id === activeId);
-    return active ? [active, ...items.filter(item => item.id !== activeId)] : items;
-  }, [activeId, items]);
+    const front = items.find(item => item.id === frontId);
+    return front ? [front, ...items.filter(item => item.id !== frontId)] : items;
+  }, [frontId, items]);
 
   function transformFor(index: number) {
     if (!expanded) {
@@ -199,12 +209,18 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
             }}
             onFocus={() => index > 0 && setExpanded(true)}
             onClick={() => {
+              if (expanded || item.id !== frontId) {
+                setFrontId(item.id);
+                setExpanded(false);
+                setFrontHovered(false);
+                return;
+              }
               onSelect(item);
               setExpanded(false);
               setFrontHovered(false);
             }}
             aria-label={`打开案例：${item.question}`}
-            aria-pressed={item.id === activeId}
+            aria-pressed={item.id === frontId}
           >
             <div className="absolute -right-16 -top-16 h-44 w-44 rounded-full blur-3xl" style={{ background: theme.glow }} />
             <div className="relative flex h-full flex-col">
@@ -233,7 +249,7 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
         );
       })}
       <div className="absolute bottom-0 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white bg-white/90 px-4 py-2 text-sm text-slate-500 shadow-sm backdrop-blur">
-        {expanded ? '点击任一卡片切换简报' : '悬停后方卡片展开内容'}
+        {expanded ? '点击卡片置顶，再次点击查看简报' : '点击最前方卡片查看简报'}
       </div>
     </div>
   );

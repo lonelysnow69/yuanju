@@ -28,8 +28,14 @@ describe('App', () => {
 
     const batteryCase = screen.getByRole('button', { name: /打开案例：手机整夜充电/ });
     fireEvent.mouseEnter(batteryCase);
-    expect(screen.getByText('点击任一卡片切换简报')).toBeInTheDocument();
+    expect(screen.getByText('点击卡片置顶，再次点击查看简报')).toBeInTheDocument();
     fireEvent.click(batteryCase);
+
+    expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
+    const frontBatteryCase = screen.getByRole('button', { name: /打开案例：手机整夜充电/ });
+    expect(frontBatteryCase).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('点击最前方卡片查看简报')).toBeInTheDocument();
+    fireEvent.click(frontBatteryCase);
 
     expect(await screen.findByRole('heading', { name: '手机充电简报' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');

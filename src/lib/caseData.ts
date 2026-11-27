@@ -18,6 +18,15 @@ export type ClaimMetricInput = {
   score: number;
   basis?: string;
   mode?: 'DEMO' | 'ZHIHU_AI';
+  factors?: Partial<CredibilityFactors>;
+};
+export type CredibilityFactorKey = 'ai' | 'comments' | 'favorites' | 'shares';
+export type CredibilityFactors = Record<CredibilityFactorKey, number>;
+export type ResolvedCredibilityFactor = {
+  key: CredibilityFactorKey;
+  label: string;
+  score: number;
+  weight: number;
 };
 export type BriefClaim = {
   id: string;
@@ -44,6 +53,7 @@ export type ResolvedClaimMetric = {
   level: '高' | '中' | '待核验';
   basis: string;
   mode: 'DEMO' | 'ZHIHU_AI';
+  factors?: ResolvedCredibilityFactor[];
 };
 export type PresetBrief = {
   id: string;
@@ -70,6 +80,27 @@ const metricDefaults: Record<BriefStatus, { fit: number; credibility: number }> 
   UNVERIFIED: { fit: 67, credibility: 48 }
 };
 
+export const CREDIBILITY_WEIGHTS = {
+  ai: 0.4,
+  comments: 0.3,
+  favorites: 0.2,
+  shares: 0.1
+} satisfies Record<CredibilityFactorKey, number>;
+
+const credibilityFactorLabels: Record<CredibilityFactorKey, string> = {
+  ai: 'AI 判断',
+  comments: '评论反馈',
+  favorites: '收藏指标',
+  shares: '分享指标'
+};
+
+const credibilityFactorDefaults: Record<BriefStatus, CredibilityFactors> = {
+  QUOTE: { ai: 88, comments: 84, favorites: 86, shares: 76 },
+  SUMMARY: { ai: 82, comments: 76, favorites: 78, shares: 68 },
+  UNSTATED: { ai: 66, comments: 55, favorites: 58, shares: 48 },
+  UNVERIFIED: { ai: 54, comments: 42, favorites: 45, shares: 38 }
+};
+
 function clampScore(value: number) {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
@@ -84,12 +115,38 @@ function stableVariation(id: string, offset: number) {
   return ((Array.from(id).reduce((total, character) => total + character.charCodeAt(0), offset) % 5) - 2);
 }
 
+export function calculateCredibility(factors: CredibilityFactors) {
+  return clampScore((Object.keys(CREDIBILITY_WEIGHTS) as CredibilityFactorKey[])
+    .reduce((total, key) => total + clampScore(factors[key]) * CREDIBILITY_WEIGHTS[key], 0));
+}
+
+function resolveCredibilityFactors(claim: BriefClaim, explicitScore?: number) {
+  const keys = Object.keys(CREDIBILITY_WEIGHTS) as CredibilityFactorKey[];
+  const sourceFactors = claim.metrics?.credibility?.factors;
+  const fallback = explicitScore === undefined
+    ? credibilityFactorDefaults[claim.status]
+    : { ai: explicitScore, comments: explicitScore, favorites: explicitScore, shares: explicitScore };
+  const factors = Object.fromEntries(keys.map((key, index) => {
+    const isExplicit = Boolean(sourceFactors) || explicitScore !== undefined;
+    const sourceAdjustment = isExplicit ? 0 : (claim.sourceId ? 1 : -2);
+    const demoVariation = isExplicit ? 0 : stableVariation(claim.id, index + 5);
+    return [key, clampScore(sourceFactors?.[key] ?? fallback[key] + sourceAdjustment + demoVariation)];
+  })) as CredibilityFactors;
+  return factors;
+}
+
 export function resolveClaimMetrics(claim: BriefClaim) {
   const defaults = metricDefaults[claim.status];
   const fallbackFit = defaults.fit + stableVariation(claim.id, 0);
-  const fallbackCredibility = defaults.credibility + stableVariation(claim.id, 3) + (claim.sourceId ? 2 : -2);
   const fitScore = clampScore(claim.metrics?.fit?.score ?? fallbackFit);
-  const credibilityScore = clampScore(claim.metrics?.credibility?.score ?? fallbackCredibility);
+  const credibilityFactors = resolveCredibilityFactors(claim, claim.metrics?.credibility?.score);
+  const credibilityScore = calculateCredibility(credibilityFactors);
+  const resolvedFactors = (Object.keys(CREDIBILITY_WEIGHTS) as CredibilityFactorKey[]).map(key => ({
+    key,
+    label: credibilityFactorLabels[key],
+    score: credibilityFactors[key],
+    weight: CREDIBILITY_WEIGHTS[key]
+  }));
 
   return {
     fit: {
@@ -101,8 +158,9 @@ export function resolveClaimMetrics(claim: BriefClaim) {
     credibility: {
       score: credibilityScore,
       level: metricLevel(credibilityScore),
-      basis: claim.metrics?.credibility?.basis ?? 'AI 初评 · 待接知乎反馈',
-      mode: claim.metrics?.credibility?.mode ?? 'DEMO'
+      basis: claim.metrics?.credibility?.basis ?? '四项加权 · 演示估算（待接知乎反馈）',
+      mode: claim.metrics?.credibility?.mode ?? 'DEMO',
+      factors: resolvedFactors
     }
   } satisfies Record<'fit' | 'credibility', ResolvedClaimMetric>;
 }

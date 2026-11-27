@@ -107,6 +107,10 @@ describe('App', () => {
     expect(screen.getAllByText('适配度')).toHaveLength(4);
     expect(screen.getAllByText('可信度')).toHaveLength(4);
     expect(screen.getAllByRole('meter')).toHaveLength(8);
+    expect(screen.getAllByText('AI 判断 40%')).toHaveLength(4);
+    expect(screen.getAllByText('评论反馈 30%')).toHaveLength(4);
+    expect(screen.getAllByText('收藏指标 20%')).toHaveLength(4);
+    expect(screen.getAllByText('分享指标 10%')).toHaveLength(4);
     fireEvent.click(screen.getAllByRole('button', { name: '查看依据' })[0]);
     expect(await screen.findByRole('heading', { name: '原文依据' })).toBeInTheDocument();
     expect(screen.getAllByText(/自己摄影初期的十几万张照片/).length).toBeGreaterThan(0);

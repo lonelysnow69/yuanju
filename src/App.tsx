@@ -111,7 +111,7 @@ function formatSavedTime(value: string) {
   return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
-function MetricGauge({ label, score, level, basis, tone }: { label: string; score: number; level: string; basis: string; tone: 'indigo' | 'emerald' }) {
+function MetricGauge({ label, score, level, basis, tone, factors }: { label: string; score: number; level: string; basis: string; tone: 'indigo' | 'emerald'; factors?: ReturnType<typeof resolveClaimMetrics>['credibility']['factors'] }) {
   const toneStyle = tone === 'indigo'
     ? { text: 'text-indigo-700', track: 'bg-indigo-100', fill: 'bg-indigo-500' }
     : { text: 'text-emerald-700', track: 'bg-emerald-100', fill: 'bg-emerald-500' };
@@ -125,6 +125,16 @@ function MetricGauge({ label, score, level, basis, tone }: { label: string; scor
         <div className={cn('h-full rounded-full transition-[width] duration-500', toneStyle.fill)} style={{ width: `${score}%` }} />
       </div>
       <span className="mt-2 block text-xs leading-5 text-slate-500">{basis}</span>
+      {factors && (
+        <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-slate-200/80 pt-3" aria-label="可信度加权明细">
+          {factors.map(factor => (
+            <div key={factor.key} className="rounded-xl bg-white px-2.5 py-2">
+              <span className="block whitespace-nowrap text-[11px] font-medium text-slate-500">{factor.label} {Math.round(factor.weight * 100)}%</span>
+              <strong className="mt-0.5 block text-sm tabular-nums text-slate-800">{factor.score}</strong>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -665,7 +675,7 @@ function App() {
                             <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{claim.context}</p>
                             <div className="mt-5 grid grid-cols-2 gap-3" aria-label="回答评估">
                               <MetricGauge label="适配度" score={metrics.fit.score} level={metrics.fit.level} basis={metrics.fit.basis} tone="indigo" />
-                              <MetricGauge label="可信度" score={metrics.credibility.score} level={metrics.credibility.level} basis={metrics.credibility.basis} tone="emerald" />
+                              <MetricGauge label="可信度" score={metrics.credibility.score} level={metrics.credibility.level} basis={metrics.credibility.basis} tone="emerald" factors={metrics.credibility.factors} />
                             </div>
                             <div className="mt-auto flex items-end justify-between gap-4 border-t border-slate-100 pt-5">
                               <div><span className="block text-xs text-muted-foreground">依据形式</span><strong className="mt-1 block text-sm">{claim.evidenceForm}</strong></div>

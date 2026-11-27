@@ -480,7 +480,7 @@ function App() {
             <strong className="hidden text-lg tracking-tight sm:block">前提</strong>
           </button>
           <nav className="flex items-center gap-1" aria-label="主导航">
-            {([['search', '搜索'], ['explore', '探索']] as const).map(([target, label]) => (
+            {([['search', '搜索'], ['explore', '热门探索']] as const).map(([target, label]) => (
               <button
                 key={target}
                 type="button"

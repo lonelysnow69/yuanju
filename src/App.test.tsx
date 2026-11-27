@@ -39,7 +39,7 @@ describe('App', () => {
 
   it('shows a fifteen-item exploration board with category boards', async () => {
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: '探索' }));
+    fireEvent.click(screen.getByRole('button', { name: '热门探索' }));
 
     const explore = await screen.findByRole('region', { name: '探索热榜' });
     expect(window.location.pathname).toBe('/explore');
@@ -54,7 +54,7 @@ describe('App', () => {
 
   it('searches a ranked question and moves it into the recent four-card deck', async () => {
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: '探索' }));
+    fireEvent.click(screen.getByRole('button', { name: '热门探索' }));
 
     const explore = await screen.findByRole('region', { name: '探索热榜' });
     fireEvent.click(within(explore).getByRole('button', { name: '搜索热榜问题：手机整夜充电会伤电池吗？' }));
@@ -129,7 +129,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '简报' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '探索' }));
+    fireEvent.click(screen.getByRole('button', { name: '热门探索' }));
     expect(window.location.pathname).toBe('/explore');
     expect(screen.getByRole('region', { name: '探索热榜' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /结论很快/ })).not.toBeInTheDocument();

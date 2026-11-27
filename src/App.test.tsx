@@ -24,7 +24,11 @@ describe('App', () => {
     renderApp();
 
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /打开案例：/ })).toHaveLength(4);
+    const stackedCases = screen.getAllByRole('button', { name: /打开案例：/ });
+    expect(stackedCases).toHaveLength(4);
+    expect(stackedCases[1].style.transform).toContain('translate3d(-16px, -14px, 0px)');
+    expect(stackedCases[2].style.transform).toContain('translate3d(-32px, -28px, 0px)');
+    expect(stackedCases[3].style.transform).toContain('translate3d(-48px, -42px, 0px)');
 
     const batteryCase = screen.getByRole('button', { name: /打开案例：手机整夜充电/ });
     fireEvent.mouseEnter(batteryCase);

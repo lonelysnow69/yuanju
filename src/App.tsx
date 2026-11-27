@@ -161,7 +161,7 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
   function transformFor(index: number) {
     if (!expanded) {
       const scale = index === 0 && frontHovered ? 1.025 : 1 - index * 0.025;
-      return `translate3d(${index * 15}px, ${index * 17}px, 0) rotate(${index * 1.1}deg) scale(${scale})`;
+      return `translate3d(${-index * 16}px, ${-index * 14}px, 0) rotate(${-index * 1.1}deg) scale(${scale})`;
     }
     const fan = [
       [-92, 24, -9],
@@ -248,7 +248,7 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
           </button>
         );
       })}
-      <div className="absolute bottom-0 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white bg-white/90 px-4 py-2 text-sm text-slate-500 shadow-sm backdrop-blur">
+      <div className="absolute bottom-0 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-white bg-white/90 px-4 py-2 text-sm text-slate-500 shadow-sm backdrop-blur">
         {expanded ? '点击卡片置顶，再次点击查看简报' : '点击最前方卡片查看简报'}
       </div>
     </div>

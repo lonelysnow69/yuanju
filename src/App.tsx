@@ -146,12 +146,12 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
   const [frontId, setFrontId] = useState(() => activeId || items[0]?.id || '');
 
   useEffect(() => {
-    if (activeId && items.some(item => item.id === activeId)) {
-      setFrontId(activeId);
-      return;
-    }
-    if (!items.some(item => item.id === frontId)) setFrontId(items[0]?.id || '');
-  }, [activeId, frontId, items]);
+    if (activeId && items.some(item => item.id === activeId)) setFrontId(activeId);
+  }, [activeId]);
+
+  useEffect(() => {
+    setFrontId(current => items.some(item => item.id === current) ? current : (items[0]?.id || ''));
+  }, [items]);
 
   const orderedItems = useMemo(() => {
     const front = items.find(item => item.id === frontId);

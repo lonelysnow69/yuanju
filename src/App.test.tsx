@@ -41,6 +41,15 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/');
     expect(screen.getAllByText('知乎').length).toBeGreaterThan(0);
     expect(screen.getByText('Apple · 交叉核对')).toBeInTheDocument();
+
+    const caffeineCase = screen.getByRole('button', { name: /打开案例：下午喝咖啡/ });
+    fireEvent.mouseEnter(caffeineCase);
+    fireEvent.click(caffeineCase);
+    expect(screen.getByRole('heading', { name: '手机充电简报' })).toBeInTheDocument();
+    const frontCaffeineCase = screen.getByRole('button', { name: /打开案例：下午喝咖啡/ });
+    expect(frontCaffeineCase).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(frontCaffeineCase);
+    expect(await screen.findByRole('heading', { name: '咖啡与睡眠简报' })).toBeInTheDocument();
   });
 
   it('shows a fifteen-item exploration board with category boards', async () => {

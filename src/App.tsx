@@ -489,7 +489,6 @@ function App() {
                 onClick={() => navigateTo(target)}
               >{label}</button>
             ))}
-            <button type="button" className="rounded-full px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-white/70 hover:text-slate-950" onClick={showBriefSection}>简报</button>
             <Button variant="ghost" size="sm" className="relative" onClick={() => setProfileOpen(true)}><UserRound className="mr-1.5 h-4 w-4" />我的{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
           </nav>
         </div>

@@ -127,6 +127,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '探索热榜' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '简报' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '探索' }));
     expect(window.location.pathname).toBe('/explore');
@@ -134,7 +135,7 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: /结论很快/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: '旅行镜头简报' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '简报' }));
+    fireEvent.click(screen.getByRole('button', { name: '搜索' }));
     expect(window.location.pathname).toBe('/');
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();

@@ -135,11 +135,11 @@ function MetricGauge({ label, score, level, basis, tone, factors }: { label: str
       <span className="mt-2 block text-xs leading-5 text-slate-500">{basis}</span>
       {factors && (
         <div
-          className="invisible absolute right-0 top-[calc(100%+.55rem)] z-40 w-72 max-w-[calc(100vw-3rem)] translate-y-1 scale-[.98] rounded-2xl border border-slate-300/80 bg-slate-200/95 p-3 opacity-0 shadow-[0_18px_45px_rgba(15,23,42,.22)] backdrop-blur transition duration-200 group-hover/credibility:visible group-hover/credibility:translate-y-0 group-hover/credibility:scale-100 group-hover/credibility:opacity-100 group-focus-within/credibility:visible group-focus-within/credibility:translate-y-0 group-focus-within/credibility:scale-100 group-focus-within/credibility:opacity-100"
+          className="invisible absolute bottom-[calc(100%+.55rem)] right-0 z-40 w-72 max-w-[calc(100vw-3rem)] translate-y-1 scale-[.98] rounded-2xl border border-slate-300/80 bg-slate-200/95 p-3 opacity-0 shadow-[0_18px_45px_rgba(15,23,42,.22)] backdrop-blur transition duration-200 group-hover/credibility:visible group-hover/credibility:translate-y-0 group-hover/credibility:scale-100 group-hover/credibility:opacity-100 group-focus-within/credibility:visible group-focus-within/credibility:translate-y-0 group-focus-within/credibility:scale-100 group-focus-within/credibility:opacity-100"
           role="tooltip"
           aria-label="可信度评分构成"
         >
-          <span className="absolute -top-1.5 right-9 h-3 w-3 rotate-45 border-l border-t border-slate-300/80 bg-slate-200" />
+          <span className="absolute -bottom-1.5 right-9 h-3 w-3 rotate-45 border-b border-r border-slate-300/80 bg-slate-200" />
           <div className="flex items-center justify-between gap-3 px-1 pb-2">
             <strong className="text-sm text-slate-800">可信度构成</strong>
             <span className="text-xs text-slate-500">加权后 {score}分</span>

@@ -114,7 +114,10 @@ describe('App', () => {
     expect(screen.getAllByText('收藏指标 20%')).toHaveLength(4);
     expect(screen.getAllByText('分享指标 10%')).toHaveLength(4);
     expect(screen.getAllByText(/贡献 /)).toHaveLength(16);
-    expect(screen.getAllByRole('tooltip', { hidden: true })).toHaveLength(4);
+    const credibilityTooltips = screen.getAllByRole('tooltip', { hidden: true });
+    expect(credibilityTooltips).toHaveLength(4);
+    expect(credibilityTooltips[0]).toHaveClass('bottom-[calc(100%+.55rem)]');
+    expect(credibilityTooltips[0]).not.toHaveClass('top-[calc(100%+.55rem)]');
     const credibilityTrigger = screen.getByLabelText('可信度 80分，悬停查看评分构成');
     credibilityTrigger.focus();
     expect(credibilityTrigger).toHaveFocus();

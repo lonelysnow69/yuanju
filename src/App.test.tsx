@@ -72,6 +72,7 @@ describe('App', () => {
   it('submits a related question immediately and keeps it in the question field', async () => {
     renderApp();
 
+    expect(screen.getByRole('heading', { name: '猜你想问' })).toBeInTheDocument();
     const related = screen.getByRole('button', { name: /长焦覆盖更多，为什么不一定更适合旅行/ });
     fireEvent.click(related);
     expect(screen.getByRole('textbox', { name: '输入问题' })).toHaveValue('长焦覆盖更多，为什么不一定更适合旅行？');

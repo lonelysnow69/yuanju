@@ -648,7 +648,7 @@ function App() {
           <div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr]">
             <div>
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-white"><Telescope className="h-5 w-5" /></span>
-              <h2 className="mt-6 text-3xl font-semibold tracking-[-.045em] sm:text-4xl">继续追问</h2>
+              <h2 className="mt-6 text-3xl font-semibold tracking-[-.045em] sm:text-4xl">猜你想问</h2>
             </div>
             <div className="space-y-3">
               {brief.relatedQuestions.map((item, index) => (

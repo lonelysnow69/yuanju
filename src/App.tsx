@@ -523,7 +523,7 @@ function App() {
           </div>
         </div>
       )}
-      <header className="sticky top-0 z-50 border-b border-white/60 bg-[#f6f7fb]/80 backdrop-blur-xl">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/70 bg-[#f6f7fb]/90 shadow-[0_8px_28px_rgba(30,41,59,.06)] backdrop-blur-xl">
         <div className="mx-auto grid h-20 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-5 md:px-8">
           <button type="button" className="flex items-center gap-3" aria-label="前提首页" onClick={() => navigateTo('search')}>
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#171821] text-white shadow-lg shadow-indigo-950/10"><Fingerprint className="h-5 w-5" /></span>
@@ -540,11 +540,11 @@ function App() {
               >{label}</button>
             ))}
           </nav>
-          <Button variant="ghost" size="sm" aria-label={`我的${savedCount || ''}`} className="relative justify-self-end px-2 sm:px-3" onClick={() => setProfileOpen(true)}><UserRound className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">我的</span>{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
+          <Button variant="ghost" size="sm" aria-label={`我的${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">我的</span>{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
         </div>
       </header>
 
-      <main>
+      <main className="pt-20">
         {page === 'search' && <section className="relative isolate min-h-[calc(100vh-5rem)] border-b border-border/70">
           <div className="hero-grid absolute inset-0 -z-20" />
           <div className="absolute -left-32 top-16 -z-10 h-80 w-80 rounded-full bg-violet-300/25 blur-3xl" />

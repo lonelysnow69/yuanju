@@ -158,6 +158,9 @@ describe('App', () => {
   it('keeps search and brief together while explore stays on a separate page', () => {
     renderApp();
 
+    expect(screen.getByRole('banner')).toHaveClass('fixed', 'inset-x-0', 'top-0');
+    expect(screen.getByRole('main')).toHaveClass('pt-20');
+    expect(screen.getByRole('button', { name: '我的' })).toHaveClass('h-11', 'sm:text-base');
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     const navigation = screen.getByRole('navigation', { name: '主导航' });
     expect(within(navigation).getAllByRole('button')).toHaveLength(3);

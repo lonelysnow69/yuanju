@@ -68,6 +68,7 @@ test('built assets are served with browser-executable MIME types', () => {
 test('all navigation pages use the SPA entry point on direct visits', () => {
   assert.equal(isSpaRoute('/'), true);
   assert.equal(isSpaRoute('/explore'), true);
+  assert.equal(isSpaRoute('/keyword-explore'), true);
   assert.equal(isSpaRoute('/brief'), true);
   assert.equal(isSpaRoute('/assets/app.js'), false);
   assert.equal(isSpaRoute('/unknown'), false);

@@ -1,0 +1,226 @@
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  BrainCircuit,
+  ChevronRight,
+  FolderTree,
+  GitBranch,
+  Link2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2
+} from 'lucide-react';
+import type { PresetBrief } from '@/lib/caseData';
+import {
+  KeywordNode,
+  KeywordTree,
+  addCustomChild,
+  addRecommendedChildren,
+  createKeywordTree,
+  findNodePath,
+  loadKeywordTrees,
+  relatedPostsForPath,
+  renameKeywordTree,
+  saveKeywordTrees
+} from '@/lib/keywordExplore';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
+
+type KeywordExplorerProps = { cases: PresetBrief[] };
+
+function KeywordTreeNodeView({ node, activeId, onActivate }: { node: KeywordNode; activeId: string; onActivate: (node: KeywordNode) => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        className={cn('keyword-node', node.id === activeId && 'keyword-node-active')}
+        onMouseEnter={() => onActivate(node)}
+        onFocus={() => onActivate(node)}
+        onClick={() => onActivate(node)}
+        aria-pressed={node.id === activeId}
+      >
+        <span>{node.label}</span>
+        <small>{node.children.length ? `${node.children.length} 个分支` : '叶节点'}</small>
+      </button>
+      {node.children.length > 0 && (
+        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} activeId={activeId} onActivate={onActivate} />)}</ul>
+      )}
+    </li>
+  );
+}
+
+export function KeywordExplorer({ cases }: KeywordExplorerProps) {
+  const [trees, setTrees] = useState<KeywordTree[]>(() => {
+    const stored = loadKeywordTrees();
+    return stored.length ? stored : [createKeywordTree('旅行摄影')];
+  });
+  const [activeTreeId, setActiveTreeId] = useState(() => trees[0]?.id || '');
+  const [activeNodeId, setActiveNodeId] = useState(() => trees[0]?.root.id || '');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [rootKeyword, setRootKeyword] = useState('');
+  const [customKeyword, setCustomKeyword] = useState('');
+  const [treeName, setTreeName] = useState(() => trees[0]?.name || '');
+
+  const activeTree = trees.find(tree => tree.id === activeTreeId) ?? trees[0];
+  const activePath = useMemo(() => activeTree ? (findNodePath(activeTree.root, activeNodeId) ?? [activeTree.root]) : [], [activeNodeId, activeTree]);
+  const activeNode = activePath.at(-1);
+  const posts = useMemo(() => relatedPostsForPath(activePath, cases), [activePath, cases]);
+
+  useEffect(() => saveKeywordTrees(trees), [trees]);
+
+  useEffect(() => {
+    if (!activeTree) {
+      setActiveTreeId('');
+      setActiveNodeId('');
+      setTreeName('');
+      return;
+    }
+    setActiveTreeId(activeTree.id);
+    if (!findNodePath(activeTree.root, activeNodeId)) setActiveNodeId(activeTree.root.id);
+    setTreeName(activeTree.name);
+  }, [activeTree?.id]);
+
+  function createTree(event: FormEvent) {
+    event.preventDefault();
+    if (!rootKeyword.trim()) return;
+    const next = createKeywordTree(rootKeyword);
+    setTrees(current => [next, ...current]);
+    setActiveTreeId(next.id);
+    setActiveNodeId(next.root.id);
+    setTreeName(next.name);
+    setRootKeyword('');
+  }
+
+  function updateActiveTree(updater: (tree: KeywordTree) => KeywordTree) {
+    if (!activeTree) return;
+    setTrees(current => current.map(tree => tree.id === activeTree.id ? updater(tree) : tree));
+  }
+
+  function selectTree(tree: KeywordTree) {
+    setActiveTreeId(tree.id);
+    setActiveNodeId(tree.root.id);
+    setTreeName(tree.name);
+  }
+
+  function deleteTree(treeId: string) {
+    setTrees(current => {
+      const next = current.filter(tree => tree.id !== treeId);
+      if (treeId === activeTreeId) {
+        setActiveTreeId(next[0]?.id || '');
+        setActiveNodeId(next[0]?.root.id || '');
+        setTreeName(next[0]?.name || '');
+      }
+      return next;
+    });
+  }
+
+  function saveName(event: FormEvent) {
+    event.preventDefault();
+    updateActiveTree(tree => renameKeywordTree(tree, treeName));
+  }
+
+  function addCustomKeyword(event: FormEvent) {
+    event.preventDefault();
+    if (!activeNode || !customKeyword.trim()) return;
+    updateActiveTree(tree => addCustomChild(tree, activeNode.id, customKeyword));
+    setCustomKeyword('');
+  }
+
+  return (
+    <section className="relative min-h-[calc(100vh-5rem)] overflow-hidden bg-[#f3f5fb]" aria-label="关键词探索">
+      <div className="hero-grid absolute inset-0 opacity-55" />
+      <div className="absolute -left-32 top-12 h-96 w-96 rounded-full bg-indigo-300/20 blur-3xl" />
+      <div className="absolute -right-24 top-1/3 h-80 w-80 rounded-full bg-lime-200/35 blur-3xl" />
+      <div className="relative mx-auto max-w-[100rem] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+        <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+          <div>
+            <Badge variant="outline" className="border-indigo-200 bg-white/80 px-3 py-1.5 text-indigo-700"><BrainCircuit className="mr-1.5 h-4 w-4" />从一个词，长出一条知识路径</Badge>
+            <h1 className="mt-5 text-4xl font-semibold tracking-[-.055em] text-slate-950 sm:text-5xl">关键词探索</h1>
+          </div>
+          <form className="flex w-full max-w-2xl gap-2 rounded-[1.5rem] border border-white bg-white/85 p-2 shadow-lift backdrop-blur" onSubmit={createTree}>
+            <Input value={rootKeyword} onChange={event => setRootKeyword(event.target.value)} placeholder="输入一个根关键词，例如：手机电池" aria-label="输入根关键词" className="border-0 bg-transparent shadow-none" />
+            <Button type="submit"><Plus className="mr-2 h-4 w-4" />新建探索树</Button>
+          </form>
+        </div>
+
+        <div className={cn('mt-8 grid gap-5 lg:items-start', sidebarOpen ? 'lg:grid-cols-[15rem_minmax(0,1fr)_23rem]' : 'lg:grid-cols-[4.5rem_minmax(0,1fr)_23rem]')}>
+          <aside className="z-20 overflow-hidden rounded-[1.75rem] border border-white/80 bg-white/85 shadow-[0_20px_60px_rgba(30,41,59,.09)] backdrop-blur lg:sticky lg:top-24" aria-label="探索树侧边栏">
+            <div className={cn('flex items-center border-b border-slate-100 p-3', sidebarOpen ? 'justify-between' : 'justify-center')}>
+              {sidebarOpen && <strong className="flex items-center gap-2 text-sm"><FolderTree className="h-4 w-4 text-indigo-600" />我的探索树</strong>}
+              <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(value => !value)} aria-label={sidebarOpen ? '隐藏探索树侧边栏' : '显示探索树侧边栏'}>
+                {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+              </Button>
+            </div>
+            {sidebarOpen && (
+              <div className="max-h-[65vh] space-y-2 overflow-y-auto p-3">
+                {trees.length ? trees.map(tree => (
+                  <div key={tree.id} className={cn('group flex items-center gap-2 rounded-2xl border p-2 transition', tree.id === activeTree?.id ? 'border-indigo-200 bg-indigo-50' : 'border-transparent hover:border-slate-200 hover:bg-slate-50')}>
+                    <button type="button" className="min-w-0 flex-1 px-2 py-1 text-left" onClick={() => selectTree(tree)}>
+                      <strong className="block truncate text-sm">{tree.name}</strong>
+                      <span className="mt-1 block text-xs text-slate-400">根词：{tree.root.label}</span>
+                    </button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-slate-400 hover:text-rose-600" onClick={() => deleteTree(tree.id)} aria-label={`删除探索树：${tree.name}`}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                )) : <div className="p-5 text-center text-sm leading-6 text-slate-500">输入关键词，新建第一棵探索树。</div>}
+              </div>
+            )}
+          </aside>
+
+          <main className="min-w-0 overflow-hidden rounded-[2rem] border border-white bg-white/80 shadow-[0_24px_70px_rgba(30,41,59,.08)] backdrop-blur">
+            {activeTree ? (
+              <>
+                <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+                  <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={saveName}>
+                    <Input value={treeName} onChange={event => setTreeName(event.target.value)} aria-label="探索树名称" className="max-w-sm border-slate-200 bg-white font-semibold" />
+                    <Button type="submit" variant="outline" size="sm"><Save className="mr-1.5 h-4 w-4" />保存树名</Button>
+                  </form>
+                  <span className="text-xs text-slate-400">悬停任意词，右侧内容随路径更新</span>
+                </div>
+                <div className="keyword-tree min-h-[34rem] overflow-auto px-6 py-10" data-testid="keyword-tree-canvas">
+                  <ul><KeywordTreeNodeView node={activeTree.root} activeId={activeNode?.id || ''} onActivate={node => setActiveNodeId(node.id)} /></ul>
+                </div>
+              </>
+            ) : (
+              <div className="grid min-h-[34rem] place-items-center p-8 text-center"><div><GitBranch className="mx-auto h-8 w-8 text-slate-300" /><strong className="mt-4 block text-lg">还没有探索树</strong><p className="mt-2 text-sm text-slate-500">从上方输入一个关键词开始。</p></div></div>
+            )}
+          </main>
+
+          <aside className="overflow-hidden rounded-[2rem] border border-slate-200/80 bg-[#171923] text-white shadow-[0_25px_70px_rgba(15,23,42,.22)] lg:sticky lg:top-24" aria-label="关键词关联内容">
+            {activeNode ? (
+              <>
+                <div className="border-b border-white/10 p-5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-white/45">
+                    {activePath.map((node, index) => <span key={node.id} className="flex items-center gap-1.5">{index > 0 && <ChevronRight className="h-3 w-3" />}{node.label}</span>)}
+                  </div>
+                  <h2 className="mt-3 text-2xl font-semibold tracking-tight">{activeNode.label}</h2>
+                  <Button size="sm" className="mt-4 bg-indigo-500 hover:bg-indigo-400" onClick={() => updateActiveTree(tree => addRecommendedChildren(tree, activeNode.id))}><Sparkles className="mr-1.5 h-4 w-4" />智能生成 5 个子词</Button>
+                  <form className="mt-3 flex gap-2" onSubmit={addCustomKeyword}>
+                    <Input value={customKeyword} onChange={event => setCustomKeyword(event.target.value)} placeholder="自定义下一个子词" aria-label="自定义子词" className="border-white/10 bg-white/10 text-white placeholder:text-white/35" />
+                    <Button type="submit" variant="secondary" size="icon" aria-label="添加自定义子词"><Plus className="h-4 w-4" /></Button>
+                  </form>
+                </div>
+                <div className="p-5">
+                  <div className="flex items-center justify-between gap-3"><strong className="text-sm">关联热门内容</strong><Badge className="border-white/10 bg-white/10 text-white/55">路径联合匹配</Badge></div>
+                  <p className="mt-2 text-xs leading-5 text-white/40">当前使用案例资料模拟；接入知乎后按实时热度更新。</p>
+                  <div className="mt-4 space-y-2.5">
+                    {posts.map((post, index) => (
+                      <a key={post.url} href={post.url} target="_blank" rel="noreferrer" className="group block rounded-2xl border border-white/10 bg-white/[.055] p-4 transition hover:border-indigo-400/60 hover:bg-white/[.09]">
+                        <div className="flex items-center justify-between gap-3 text-xs text-white/40"><span>{String(index + 1).padStart(2, '0')} · {post.provider}</span><span>{post.caseTitle}</span></div>
+                        <strong className="mt-2 block text-sm leading-6 text-white/85 group-hover:text-white">{post.title}</strong>
+                        <span className="mt-2 flex items-center gap-1.5 text-xs text-indigo-300">{post.author}<Link2 className="h-3 w-3" /></span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : <div className="p-6 text-sm text-white/50">选择一个词查看关联内容。</div>}
+          </aside>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -32,6 +32,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { KeywordExplorer } from '@/components/KeywordExplorer';
 import { cn } from '@/lib/utils';
 import {
   BriefClaim,
@@ -96,11 +97,12 @@ const caseIcons = {
 
 const delay = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
-type AppPage = 'search' | 'explore';
+type AppPage = 'search' | 'explore' | 'keywords';
 
-const pagePaths: Record<AppPage, string> = { search: '/', explore: '/explore' };
+const pagePaths: Record<AppPage, string> = { search: '/', explore: '/explore', keywords: '/keyword-explore' };
 
 function pageFromPath(pathname: string): AppPage {
+  if (pathname.endsWith('/keyword-explore')) return 'keywords';
   if (pathname.endsWith('/explore')) return 'explore';
   return 'search';
 }
@@ -496,17 +498,17 @@ function App() {
             <strong className="hidden text-lg tracking-tight sm:block">前提</strong>
           </button>
           <nav className="flex items-center gap-1 rounded-full border border-white bg-slate-100/80 p-1.5 shadow-[0_10px_30px_rgba(30,41,59,.08)]" aria-label="主导航">
-            {([['search', '搜索'], ['explore', '热门探索']] as const).map(([target, label]) => (
+            {([['search', '搜索'], ['explore', '热门探索'], ['keywords', '关键词探索']] as const).map(([target, label]) => (
               <button
                 key={target}
                 type="button"
                 aria-current={page === target ? 'page' : undefined}
-                className={cn('whitespace-nowrap rounded-full px-3 py-2.5 text-sm font-semibold transition sm:px-5 sm:text-base', page === target ? 'bg-[#171821] text-white shadow-md shadow-slate-900/15' : 'text-slate-500 hover:bg-white hover:text-slate-950')}
+                className={cn('whitespace-nowrap rounded-full px-2.5 py-2.5 text-xs font-semibold transition sm:px-5 sm:text-base', page === target ? 'bg-[#171821] text-white shadow-md shadow-slate-900/15' : 'text-slate-500 hover:bg-white hover:text-slate-950')}
                 onClick={() => navigateTo(target)}
               >{label}</button>
             ))}
           </nav>
-          <Button variant="ghost" size="sm" className="relative justify-self-end px-2 sm:px-3" onClick={() => setProfileOpen(true)}><UserRound className="mr-1.5 h-4 w-4" />我的{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
+          <Button variant="ghost" size="sm" aria-label={`我的${savedCount || ''}`} className="relative justify-self-end px-2 sm:px-3" onClick={() => setProfileOpen(true)}><UserRound className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">我的</span>{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
         </div>
       </header>
 
@@ -611,6 +613,8 @@ function App() {
             </div>
           </div>
         </section>}
+
+        {page === 'keywords' && <KeywordExplorer cases={cases} />}
 
         {page === 'search' && <>
         <section id="brief" className="scroll-mt-20 min-h-[calc(100vh-5rem)] border-b border-border bg-white/65">

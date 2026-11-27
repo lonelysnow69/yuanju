@@ -4,6 +4,7 @@ import App from './App';
 import { bundledCases } from './lib/caseData';
 import { RECENT_SEARCHES_KEY } from './lib/recentSearches';
 import { USER_LIBRARY_KEY, emptyUserLibrary, toggleFollow } from './lib/userLibrary';
+import { KEYWORD_TREES_KEY } from './lib/keywordExplore';
 
 describe('App', () => {
   afterEach(() => {
@@ -145,7 +146,7 @@ describe('App', () => {
 
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     const navigation = screen.getByRole('navigation', { name: '主导航' });
-    expect(within(navigation).getAllByRole('button')).toHaveLength(2);
+    expect(within(navigation).getAllByRole('button')).toHaveLength(3);
     expect(within(navigation).queryByRole('button', { name: /我的/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '探索热榜' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
@@ -162,5 +163,41 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '探索热榜' })).not.toBeInTheDocument();
+  });
+
+  it('creates, expands, renames and deletes keyword exploration trees', () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: '关键词探索' }));
+
+    expect(window.location.pathname).toBe('/keyword-explore');
+    expect(screen.getByRole('heading', { name: '关键词探索' })).toBeInTheDocument();
+    const canvas = screen.getByTestId('keyword-tree-canvas');
+    expect(within(canvas).getAllByRole('button')).toHaveLength(6);
+
+    fireEvent.change(screen.getByRole('textbox', { name: '输入根关键词' }), { target: { value: '咖啡' } });
+    fireEvent.click(screen.getByRole('button', { name: '新建探索树' }));
+    expect(screen.getByRole('textbox', { name: '探索树名称' })).toHaveValue('咖啡');
+    expect(within(canvas).getAllByRole('button')).toHaveLength(6);
+
+    const caffeineNode = within(canvas).getByRole('button', { name: /咖啡因/ });
+    fireEvent.mouseEnter(caffeineNode);
+    const relatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
+    expect(within(relatedPanel).getByRole('heading', { name: '咖啡因' })).toBeInTheDocument();
+    expect(within(relatedPanel).getAllByRole('link').length).toBeGreaterThan(0);
+
+    fireEvent.change(within(relatedPanel).getByRole('textbox', { name: '自定义子词' }), { target: { value: '手冲' } });
+    fireEvent.click(within(relatedPanel).getByRole('button', { name: '添加自定义子词' }));
+    expect(within(canvas).getByRole('button', { name: /手冲/ })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: '探索树名称' }), { target: { value: '咖啡知识图谱' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存树名' }));
+    expect(screen.getByText('咖啡知识图谱')).toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem(KEYWORD_TREES_KEY) || '[]')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: '隐藏探索树侧边栏' }));
+    expect(screen.getByRole('button', { name: '显示探索树侧边栏' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '显示探索树侧边栏' }));
+    fireEvent.click(screen.getByRole('button', { name: '删除探索树：咖啡知识图谱' }));
+    expect(screen.queryByText('咖啡知识图谱')).not.toBeInTheDocument();
   });
 });

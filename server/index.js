@@ -16,7 +16,7 @@ const PRESET_QUESTION = '只带一支镜头，怎么选？';
 const exploreStore = createExploreStore();
 
 function isSpaRoute(pathname) {
-  return pathname === '/' || pathname === '/explore' || pathname === '/brief';
+  return pathname === '/' || pathname === '/explore' || pathname === '/keyword-explore' || pathname === '/brief';
 }
 
 function readCases() {

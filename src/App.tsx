@@ -9,9 +9,11 @@ import {
   CircleAlert,
   Clock3,
   Coffee,
+  Compass,
   FileCheck2,
   FileSearch,
   Fingerprint,
+  Flame,
   GitCompareArrows,
   Headphones,
   History,
@@ -25,6 +27,7 @@ import {
   Sparkles,
   Telescope,
   Trash2,
+  TrendingUp,
   UserCheck,
   UserPlus,
   UserRound
@@ -44,6 +47,12 @@ import {
   generatePresetBrief,
   loadPresetBriefs
 } from '@/lib/caseData';
+import {
+  ExploreData,
+  createSeedExploreData,
+  loadExploreData,
+  recordExploreSearch
+} from '@/lib/explore';
 import {
   AuthorUpdate,
   FavoriteItem,
@@ -204,6 +213,8 @@ function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileTab, setProfileTab] = useState('history');
   const [authorUpdates, setAuthorUpdates] = useState<AuthorUpdate[]>([]);
+  const [exploreData, setExploreData] = useState<ExploreData>(() => createSeedExploreData());
+  const [activeExploreBoard, setActiveExploreBoard] = useState('all');
 
   useEffect(() => {
     loadPresetBriefs()
@@ -219,6 +230,10 @@ function App() {
     setLibrary(stored);
     setAuthorUpdates(detectAuthorUpdates(stored, bundledCases));
     setLibraryReady(true);
+  }, []);
+
+  useEffect(() => {
+    loadExploreData().then(setExploreData);
   }, []);
 
   useEffect(() => {
@@ -240,6 +255,9 @@ function App() {
   const statusCount = new Set(brief.claims.map(claim => claim.status)).size;
   const providerLabels = Array.from(new Set(brief.sources.map(source => source.provider)));
   const savedCount = library.favorites.length + library.history.length;
+  const selectedExploreBoard = exploreData.boards.find(board => board.id === activeExploreBoard) ?? exploreData.boards[0];
+  const exploreSplitAt = Math.ceil(selectedExploreBoard.items.length / 2);
+  const exploreColumns = [selectedExploreBoard.items.slice(0, exploreSplitAt), selectedExploreBoard.items.slice(exploreSplitAt)].filter(column => column.length);
 
   function updateLibrary(next: UserLibrary) {
     setLibrary(next);
@@ -290,6 +308,9 @@ function App() {
       return;
     }
     updateLibrary(recordSearch(library, normalized, cases));
+    void recordExploreSearch(normalized).then(result => {
+      if (result) setExploreData(result);
+    });
     setLoading(true);
     setError(null);
     for (const nextStage of ['检索资料', '拆解问题', '核对引文', '整理简报']) {
@@ -345,6 +366,7 @@ function App() {
           </a>
           <nav className="flex items-center gap-1" aria-label="主导航">
             <a href="#brief" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">案例简报</a>
+            <a href="#explore" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">探索</a>
             <a href="#questions" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">关联问题</a>
             <a href="#workflow" className="hidden rounded-full px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950 md:block">工作方式</a>
             <Button variant="ghost" size="sm" className="relative" onClick={() => setProfileOpen(true)}><UserRound className="mr-1.5 h-4 w-4" />我的{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
@@ -388,6 +410,72 @@ function App() {
             </div>
 
             <CaseDeck cases={cases} activeId={brief.id} onSelect={selectCase} />
+          </div>
+        </section>
+
+        <section id="explore" className="relative overflow-hidden bg-[#171923] text-white" aria-label="探索热榜">
+          <div className="absolute -left-32 top-12 h-80 w-80 rounded-full bg-indigo-600/20 blur-3xl" />
+          <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl" />
+          <div className="relative mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+            <div className="grid gap-10 lg:grid-cols-[.72fr_1.28fr] lg:items-start">
+              <div className="lg:sticky lg:top-28">
+                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-500 text-white shadow-lg shadow-indigo-950/30"><Compass className="h-5 w-5" /></span>
+                <p className="mt-6 text-sm font-semibold uppercase tracking-[.18em] text-indigo-300">Explore</p>
+                <h2 className="mt-3 max-w-md text-3xl font-semibold tracking-[-.045em] sm:text-5xl">大家最近都在寻找什么？</h2>
+                <p className="mt-5 max-w-md text-base leading-8 text-white/60">相近问法会合并成一个更清晰的问题。页面只展示热度名次，不公开具体搜索次数。</p>
+                <div className="mt-7 rounded-2xl border border-white/10 bg-white/[.05] p-4 text-sm leading-6 text-white/55">
+                  <strong className="flex items-center gap-2 text-white"><TrendingUp className="h-4 w-4 text-indigo-300" />排名如何变化</strong>
+                  <p className="mt-2">示例问题的初始次数均为 0；真实搜索开始后，问题与分类都会按累计热度自动重排。</p>
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap gap-2" role="tablist" aria-label="探索分类榜单">
+                  {exploreData.boards.map(board => (
+                    <button
+                      key={board.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={board.id === selectedExploreBoard.id}
+                      className={cn(
+                        'rounded-full border px-4 py-2 text-sm font-semibold transition',
+                        board.id === selectedExploreBoard.id
+                          ? 'border-white bg-white text-slate-950'
+                          : 'border-white/10 bg-white/[.04] text-white/60 hover:border-white/25 hover:text-white'
+                      )}
+                      onClick={() => setActiveExploreBoard(board.id)}
+                    >
+                      {board.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-6 overflow-hidden rounded-[2rem] border border-white/10 bg-white/[.04] p-3 shadow-[0_30px_80px_rgba(0,0,0,.18)] sm:p-5" role="tabpanel" aria-label={`${selectedExploreBoard.label}热榜`}>
+                  <div className="mb-3 flex items-center justify-between gap-4 px-3 py-2">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-white/80"><Flame className="h-4 w-4 text-orange-400" />{selectedExploreBoard.label}热榜</div>
+                    <span className="text-xs text-white/35">最多展示 15 个问题</span>
+                  </div>
+                  <div className="grid gap-2 lg:grid-cols-2" role="list">
+                    {exploreColumns.map((column, columnIndex) => (
+                      <div key={`${selectedExploreBoard.id}-${columnIndex}`} className="space-y-2">
+                        {column.map(item => (
+                          <div key={item.id} className="group flex min-h-[4.5rem] items-center gap-4 rounded-2xl border border-transparent px-3 py-3 transition hover:border-white/10 hover:bg-white/[.05]" role="listitem">
+                            <span className={cn(
+                              'grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-semibold tabular-nums',
+                              item.rank <= 3 ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-950/30' : 'bg-white/[.06] text-white/45'
+                            )}>{String(item.rank).padStart(2, '0')}</span>
+                            <div className="min-w-0 flex-1">
+                              <strong className="block text-[15px] leading-6 text-white/90 transition group-hover:text-white">{item.question}</strong>
+                              {selectedExploreBoard.id === 'all' && <span className="mt-1 block text-xs text-white/35">{item.categoryLabel}</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 

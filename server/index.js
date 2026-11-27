@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { URL } = require('node:url');
+const { createExploreStore } = require('./explore');
 
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'dist');
@@ -12,6 +13,7 @@ const PORT = Number(process.env.PORT || 4173);
 // Listen on IPv6 unspecified address so localhost works whether it resolves to ::1 or 127.0.0.1.
 const HOST = process.env.HOST || '::';
 const PRESET_QUESTION = '只带一支镜头，怎么选？';
+const exploreStore = createExploreStore();
 
 function readCases() {
   return CASE_FILES.map(file => JSON.parse(fs.readFileSync(path.join(CASE_DIR, file), 'utf8')));
@@ -34,6 +36,25 @@ function sendJson(res, status, body) {
 function sendText(res, status, body, contentType) {
   res.writeHead(status, { 'Content-Type': contentType, 'Content-Length': Buffer.byteLength(body) });
   res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', chunk => {
+      body += chunk;
+      if (body.length > 16_384) reject(new Error('BODY_TOO_LARGE'));
+    });
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
 }
 
 function normalized(value) {
@@ -80,11 +101,26 @@ function mimeFor(file) {
   return mimeTypes[extension] || 'application/octet-stream';
 }
 
-function createServer() {
+function createServer(options = {}) {
+  const activeExploreStore = options.exploreStore || exploreStore;
   return http.createServer((req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true, service: 'qian-ti-mvp' });
     if (url.pathname === '/api/cases') return sendJson(res, 200, readCases());
+    if (url.pathname === '/api/explore' && req.method === 'GET') return sendJson(res, 200, activeExploreStore.getBoards());
+    if (url.pathname === '/api/explore' && req.method !== 'GET') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
+    if (url.pathname === '/api/explore/search' && req.method === 'POST') {
+      readJsonBody(req)
+        .then(body => {
+          const result = activeExploreStore.recordSearch(body.question);
+          return result.ok
+            ? sendJson(res, 200, result.data)
+            : sendJson(res, 400, result);
+        })
+        .catch(error => sendJson(res, error.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, code: error.message }));
+      return;
+    }
+    if (url.pathname === '/api/explore/search') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
     if (url.pathname === '/api/cases/lens-selection') return sendJson(res, 200, readCase());
     if (url.pathname.startsWith('/api/cases/')) {
       const caseData = readCase(url.pathname.slice('/api/cases/'.length));
@@ -121,4 +157,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildBrief, createServer, getLanAddresses, mimeFor, readCases, PRESET_QUESTION };
+module.exports = { buildBrief, createServer, exploreStore, getLanAddresses, mimeFor, readCases, PRESET_QUESTION };

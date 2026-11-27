@@ -1,8 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { buildBrief, getLanAddresses, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
+const { createExploreStore } = require('../server/explore');
 
 test('fixed case returns a preset brief', () => {
   const result = buildBrief(PRESET_QUESTION);
@@ -61,5 +63,43 @@ test('built assets are served with browser-executable MIME types', () => {
   assert.equal(mimeFor('index.html'), 'text/html; charset=utf-8');
   assert.equal(mimeFor('assets/app.js'), 'text/javascript; charset=utf-8');
   assert.equal(mimeFor('assets/app.css'), 'text/css; charset=utf-8');
+});
+
+test('explore starts at zero and exposes rank without search counts', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'qian-ti-explore-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const statePath = path.join(directory, 'stats.json');
+  const store = createExploreStore({ statePath });
+  const data = store.getBoards();
+
+  assert.equal(fs.existsSync(statePath), false);
+  assert.equal(data.mode, 'DEMO_SEED');
+  assert.equal(data.boards[0].items.length, 15);
+  assert.deepEqual(data.boards[0].items.map(item => item.rank), Array.from({ length: 15 }, (_, index) => index + 1));
+  assert.ok(data.boards[0].items.every(item => !Object.hasOwn(item, 'count') && !Object.hasOwn(item, 'score')));
+});
+
+test('explore merges paraphrases and reorders category heat from real searches', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'qian-ti-explore-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const statePath = path.join(directory, 'stats.json');
+  const store = createExploreStore({ statePath });
+
+  const first = store.recordSearch('手机通宵充电会损伤电池吗？');
+  const second = store.recordSearch('手机整夜充电会伤电池吗？');
+  assert.equal(first.matchedId, 'tech-battery');
+  assert.equal(second.matchedId, first.matchedId);
+
+  store.recordSearch('怎么看一篇论文靠不靠谱？');
+  store.recordSearch('读论文时，怎样快速判断一项研究是否可靠？');
+  store.recordSearch('如何快速判断研究质量？');
+  const data = store.getBoards();
+  assert.equal(data.mode, 'MIXED');
+  assert.equal(data.boards[1].id, 'academic');
+  assert.equal(data.boards[0].items[0].id, 'academic-paper-quality');
+
+  const stored = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  assert.equal(stored.entries.find(entry => entry.seedId === 'tech-battery').count, 2);
+  assert.equal(stored.entries.find(entry => entry.seedId === 'academic-paper-quality').count, 3);
 });
 

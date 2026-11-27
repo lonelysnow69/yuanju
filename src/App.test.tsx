@@ -34,6 +34,19 @@ describe('App', () => {
     expect(screen.getByText('Apple · 交叉核对')).toBeInTheDocument();
   });
 
+  it('shows a fifteen-item exploration board with category boards', async () => {
+    renderApp();
+
+    const explore = await screen.findByRole('region', { name: '探索热榜' });
+    expect(within(explore).getByRole('heading', { name: '大家最近都在寻找什么？' })).toBeInTheDocument();
+    expect(within(explore).getAllByRole('listitem')).toHaveLength(15);
+    expect(within(explore).getByRole('tab', { name: '综合' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(within(explore).getByRole('tab', { name: /日常生活/ }));
+    expect(within(explore).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(explore).getByRole('tabpanel', { name: '日常生活热榜' })).toBeInTheDocument();
+  });
+
   it('submits a related question immediately and keeps it in the question field', async () => {
     renderApp();
 

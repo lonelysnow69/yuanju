@@ -1,0 +1,30 @@
+{
+  "categories": [
+    { "id": "daily", "label": "日常生活" },
+    { "id": "technology", "label": "数码科技" },
+    { "id": "academic", "label": "学术学习" },
+    { "id": "health", "label": "健康身心" },
+    { "id": "travel", "label": "旅行兴趣" },
+    { "id": "career", "label": "职场成长" }
+  ],
+  "questions": [
+    { "id": "daily-rent-sound", "categoryId": "daily", "question": "租房时怎样判断隔音是否真的好？", "seedOrder": 1, "aliases": ["看房时怎么测试隔音", "租房怎么判断房子的隔音好不好"] },
+    { "id": "tech-battery", "categoryId": "technology", "question": "手机整夜充电会伤电池吗？", "seedOrder": 2, "aliases": ["手机通宵充电会损伤电池吗", "手机充一晚上会不会影响电池寿命"] },
+    { "id": "academic-paper-quality", "categoryId": "academic", "question": "读论文时，怎样快速判断一项研究是否可靠？", "seedOrder": 3, "aliases": ["怎么看一篇论文靠不靠谱", "如何快速判断研究质量"] },
+    { "id": "health-coffee", "categoryId": "health", "question": "下午喝咖啡，晚上一定会睡不好吗？", "seedOrder": 4, "aliases": ["下午喝咖啡会不会失眠", "午后喝咖啡一定影响晚上睡觉吗"] },
+    { "id": "travel-solo", "categoryId": "travel", "question": "一个人旅行，怎样降低住宿和出行风险？", "seedOrder": 5, "aliases": ["独自旅行怎么保证安全", "一个人旅游住宿出行要注意什么"] },
+    { "id": "career-weakness", "categoryId": "career", "question": "面试时，应该怎样回答自己的缺点？", "seedOrder": 6, "aliases": ["面试被问缺点怎么回答", "面试怎么说自己的不足"] },
+    { "id": "daily-sleep-delay", "categoryId": "daily", "question": "为什么明明很累，却总是拖着不睡？", "seedOrder": 7, "aliases": ["很困了为什么还不愿意睡觉", "明明累还总是熬夜是什么原因"] },
+    { "id": "tech-anc", "categoryId": "technology", "question": "降噪耳机真的能保护听力吗？", "seedOrder": 8, "aliases": ["主动降噪耳机能不能保护耳朵", "用降噪耳机对听力更好吗"] },
+    { "id": "academic-memory", "categoryId": "academic", "question": "为什么学了很久，却还是很难真正记住？", "seedOrder": 9, "aliases": ["学习很久为什么记不住", "看了很多遍还是记不住怎么办"] },
+    { "id": "health-steps", "categoryId": "health", "question": "每天走一万步真的适合所有人吗？", "seedOrder": 10, "aliases": ["每个人每天都要走一万步吗", "一天一万步是不是人人都适合"] },
+    { "id": "travel-lens", "categoryId": "travel", "question": "旅行只带一支镜头，焦段是不是越长越好？", "seedOrder": 11, "aliases": ["旅行只带一个镜头怎么选", "旅游镜头是不是焦段越长越好"] },
+    { "id": "career-first-job", "categoryId": "career", "question": "第一份工作应该优先考虑薪资还是成长？", "seedOrder": 12, "aliases": ["第一份工作工资和发展选哪个", "刚毕业找工作更看重收入还是成长"] },
+    { "id": "daily-live-alone", "categoryId": "daily", "question": "刚开始独居，哪些生活习惯最值得先建立？", "seedOrder": 13, "aliases": ["第一次一个人住要养成哪些习惯", "独居生活最重要的习惯有哪些"] },
+    { "id": "tech-ai-pc", "categoryId": "technology", "question": "普通人现在有必要购买 AI 电脑吗？", "seedOrder": 14, "aliases": ["普通用户需要买AI PC吗", "现在买人工智能电脑有必要吗"] },
+    { "id": "academic-causality", "categoryId": "academic", "question": "论文中的相关性能够说明因果关系吗？", "seedOrder": 15, "aliases": ["相关关系能代表因果关系吗", "研究发现相关就能说明因果吗"] },
+    { "id": "health-catch-up-sleep", "categoryId": "health", "question": "熬夜后补觉能完全补回来吗？", "seedOrder": 16, "aliases": ["晚睡以后多睡能补回来吗", "熬夜的睡眠可以靠补觉恢复吗"] },
+    { "id": "travel-hiking", "categoryId": "travel", "question": "第一次徒步，应该准备哪些真正必要的装备？", "seedOrder": 17, "aliases": ["新手徒步需要带什么装备", "第一次爬山徒步要准备哪些东西"] },
+    { "id": "career-switch", "categoryId": "career", "question": "想转行时，应该先辞职还是先学习？", "seedOrder": 18, "aliases": ["转行要裸辞还是边工作边学", "想换行业应该先离职吗"] }
+  ]
+}

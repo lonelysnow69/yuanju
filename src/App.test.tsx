@@ -32,7 +32,7 @@ describe('App', () => {
     fireEvent.click(batteryCase);
 
     expect(await screen.findByRole('heading', { name: '手机充电简报' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/brief');
+    expect(window.location.pathname).toBe('/');
     expect(screen.getAllByText('知乎').length).toBeGreaterThan(0);
     expect(screen.getByText('Apple · 交叉核对')).toBeInTheDocument();
   });
@@ -64,7 +64,6 @@ describe('App', () => {
     expect(screen.getAllByRole('button', { name: /打开案例：/ })).toHaveLength(4);
 
     expect(await screen.findByRole('heading', { name: '手机充电简报' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '搜索' }));
     const recentCard = screen.getByRole('button', { name: '打开案例：手机整夜充电会伤电池吗？' });
     expect(within(recentCard).getByText('最近搜索')).toBeInTheDocument();
     expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(1);
@@ -72,19 +71,17 @@ describe('App', () => {
 
   it('submits a related question immediately and keeps it in the question field', async () => {
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: '简报' }));
 
     const related = screen.getByRole('button', { name: /长焦覆盖更多，为什么不一定更适合旅行/ });
     fireEvent.click(related);
     expect(screen.getByRole('textbox', { name: '输入问题' })).toHaveValue('长焦覆盖更多，为什么不一定更适合旅行？');
     expect(screen.getByRole('button', { name: /检索资料/ })).toBeDisabled();
     expect(await screen.findByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/brief');
+    expect(window.location.pathname).toBe('/');
   });
 
   it('opens the evidence panel for the active case', async () => {
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: '简报' }));
 
     fireEvent.click(screen.getAllByRole('button', { name: '查看依据' })[0]);
     expect(await screen.findByRole('heading', { name: '原文依据' })).toBeInTheDocument();
@@ -93,7 +90,6 @@ describe('App', () => {
 
   it('saves an answer into the My favorites list', async () => {
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: '简报' }));
 
     fireEvent.click(screen.getAllByRole('button', { name: /收藏答案：/ })[0]);
     fireEvent.click(screen.getByRole('button', { name: /我的1/ }));
@@ -121,20 +117,22 @@ describe('App', () => {
     expect(await screen.findByText(/请先输入一个具体问题/)).toBeInTheDocument();
   });
 
-  it('keeps search, explore, and brief on separate navigable pages', () => {
+  it('keeps search and brief together while explore stays on a separate page', () => {
     renderApp();
 
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '探索热榜' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: '旅行镜头简报' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '探索' }));
     expect(window.location.pathname).toBe('/explore');
     expect(screen.getByRole('region', { name: '探索热榜' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /结论很快/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '旅行镜头简报' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '简报' }));
-    expect(window.location.pathname).toBe('/brief');
+    expect(window.location.pathname).toBe('/');
+    expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '探索热榜' })).not.toBeInTheDocument();
   });

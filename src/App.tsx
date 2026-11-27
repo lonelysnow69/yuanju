@@ -95,13 +95,12 @@ const caseIcons = {
 
 const delay = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
-type AppPage = 'search' | 'explore' | 'brief';
+type AppPage = 'search' | 'explore';
 
-const pagePaths: Record<AppPage, string> = { search: '/', explore: '/explore', brief: '/brief' };
+const pagePaths: Record<AppPage, string> = { search: '/', explore: '/explore' };
 
 function pageFromPath(pathname: string): AppPage {
   if (pathname.endsWith('/explore')) return 'explore';
-  if (pathname.endsWith('/brief')) return 'brief';
   return 'search';
 }
 
@@ -316,6 +315,16 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function showBriefSection() {
+    if (window.location.protocol !== 'file:' && window.location.pathname !== pagePaths.search) {
+      window.history.pushState({}, '', pagePaths.search);
+    }
+    setPage('search');
+    window.setTimeout(() => {
+      document.getElementById('brief')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  }
+
   function updateLibrary(next: UserLibrary) {
     setLibrary(next);
     saveUserLibrary(next);
@@ -373,7 +382,7 @@ function App() {
     setActiveFocus('all');
     setSelectedClaim(null);
     setError(null);
-    if (showBrief) navigateTo('brief');
+    if (showBrief) showBriefSection();
   }
 
   function selectDeckItem(item: DeckItem) {
@@ -418,7 +427,7 @@ function App() {
   function openActiveCase() {
     setQuestion(brief.question);
     setError(null);
-    navigateTo('brief');
+    showBriefSection();
   }
 
   async function continueWith(questionText: string) {
@@ -452,7 +461,7 @@ function App() {
             <strong className="hidden text-lg tracking-tight sm:block">前提</strong>
           </button>
           <nav className="flex items-center gap-1" aria-label="主导航">
-            {([['search', '搜索'], ['explore', '探索'], ['brief', '简报']] as const).map(([target, label]) => (
+            {([['search', '搜索'], ['explore', '探索']] as const).map(([target, label]) => (
               <button
                 key={target}
                 type="button"
@@ -461,6 +470,7 @@ function App() {
                 onClick={() => navigateTo(target)}
               >{label}</button>
             ))}
+            <button type="button" className="rounded-full px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-white/70 hover:text-slate-950" onClick={showBriefSection}>简报</button>
             <Button variant="ghost" size="sm" className="relative" onClick={() => setProfileOpen(true)}><UserRound className="mr-1.5 h-4 w-4" />我的{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
           </nav>
         </div>
@@ -568,8 +578,8 @@ function App() {
           </div>
         </section>}
 
-        {page === 'brief' && <>
-        <section className="min-h-[calc(100vh-4.5rem)] border-b border-border bg-white/65">
+        {page === 'search' && <>
+        <section id="brief" className="scroll-mt-[4.5rem] min-h-[calc(100vh-4.5rem)] border-b border-border bg-white/65">
           <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
             <div className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <h1 className="text-3xl font-semibold tracking-[-.045em] sm:text-5xl">{brief.shortTitle}简报</h1>

@@ -151,6 +151,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     const navigation = screen.getByRole('navigation', { name: '主导航' });
     expect(within(navigation).getAllByRole('button')).toHaveLength(3);
+    expect(within(navigation).getAllByRole('button').map(button => button.textContent)).toEqual(['搜索', '关键词探索', '热门探索']);
     expect(within(navigation).queryByRole('button', { name: /我的/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '探索热榜' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();

@@ -277,6 +277,7 @@ describe('App', () => {
     expect(travelMenu).toHaveClass('keyword-node-menu-light', 'keyword-node-menu-compact', 'keyword-node-menu-hover-stable');
     const hideSubtree = within(travelMenu).getByRole('menuitem', { name: '隐藏子树', hidden: true });
     const showSubtree = within(travelMenu).getByRole('menuitem', { name: '展现子树', hidden: true });
+    const deleteSubtree = within(travelMenu).getByRole('menuitem', { name: '删除子树', hidden: true });
     expect(hideSubtree).toBeEnabled();
     expect(showSubtree).toBeDisabled();
     fireEvent.click(hideSubtree);
@@ -285,6 +286,14 @@ describe('App', () => {
     expect(hideSubtree).toBeDisabled();
     expect(showSubtree).toBeEnabled();
     fireEvent.click(showSubtree);
+    expect(within(canvas).getByRole('button', { name: /焦段覆盖/ })).toBeInTheDocument();
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(deleteSubtree);
+    expect(window.confirm).toHaveBeenCalledWith('确定删除“旅行镜头”下面的全部子词吗？');
+    expect(within(canvas).queryByRole('button', { name: /焦段覆盖/ })).not.toBeInTheDocument();
+    expect(within(canvas).queryByRole('menu', { name: '旅行镜头子树显示设置', hidden: true })).not.toBeInTheDocument();
+    fireEvent.click(within(canvas).getByRole('button', { name: /旅行镜头/ }));
     expect(within(canvas).getByRole('button', { name: /焦段覆盖/ })).toBeInTheDocument();
 
     const levelOneNodes = Array.from(canvas.querySelectorAll<HTMLElement>('[data-keyword-depth="1"]'));

@@ -5,6 +5,7 @@ import {
   addCustomChild,
   addRecommendedChildren,
   createKeywordTree,
+  deleteSubtree,
   findNodePath,
   keywordLevelFontSizes,
   loadKeywordTrees,
@@ -61,6 +62,23 @@ describe('keyword exploration trees', () => {
     const shownAgain = setSubtreeVisibility(hiddenFirst, first.id, true);
     expect(visibleKeywordLevels(shownAgain.root)[2]).toHaveLength(10);
     expect(findNodePath(shownAgain.root, first.id)?.at(-1)?.childrenHidden).toBe(false);
+  });
+
+  it('deletes every descendant while preserving the selected node for regeneration', () => {
+    const tree = createKeywordTree('旅行摄影');
+    const target = tree.root.children[0];
+    const expanded = addRecommendedChildren(tree, target.id);
+    expect(findNodePath(expanded.root, target.id)?.at(-1)?.children).toHaveLength(5);
+
+    const deleted = deleteSubtree(expanded, target.id, '2026-11-28T06:00:00.000Z');
+    const preserved = findNodePath(deleted.root, target.id)?.at(-1);
+    expect(preserved?.label).toBe(target.label);
+    expect(preserved?.children).toHaveLength(0);
+    expect(preserved?.childrenHidden).toBe(false);
+    expect(deleted.updatedAt).toBe('2026-11-28T06:00:00.000Z');
+
+    const regenerated = addRecommendedChildren(deleted, target.id);
+    expect(findNodePath(regenerated.root, target.id)?.at(-1)?.children).toHaveLength(5);
   });
 
   it('shrinks only crowded levels and keeps every child level smaller than its parent', () => {

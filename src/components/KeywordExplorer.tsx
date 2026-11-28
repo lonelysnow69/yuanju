@@ -19,6 +19,7 @@ import {
   addCustomChild,
   addRecommendedChildren,
   createKeywordTree,
+  deleteSubtree,
   findNodePath,
   keywordLevelFontSizes,
   loadKeywordTrees,
@@ -40,11 +41,12 @@ type KeywordTreeNodeViewProps = {
   activeId: string;
   levelFontSizes: number[];
   onActivate: (node: KeywordNode) => void;
+  onDeleteSubtree: (node: KeywordNode) => void;
   onGenerate: (node: KeywordNode) => void;
   onSetVisibility: (node: KeywordNode, visible: boolean) => void;
 };
 
-function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate, onGenerate, onSetVisibility }: KeywordTreeNodeViewProps) {
+function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate, onDeleteSubtree, onGenerate, onSetVisibility }: KeywordTreeNodeViewProps) {
   const hasChildren = node.children.length > 0;
   const subtreeVisible = hasChildren && !node.childrenHidden;
   const fontSize = levelFontSizes[depth] ?? Math.max(8, 16 - depth * 1.5);
@@ -83,11 +85,12 @@ function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate
           >
             <button type="button" role="menuitem" disabled={!subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, false); }}>隐藏子树</button>
             <button type="button" role="menuitem" disabled={subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, true); }}>展现子树</button>
+            <button type="button" role="menuitem" className="keyword-node-menu-danger" onClick={event => { event.stopPropagation(); onDeleteSubtree(node); }}>删除子树</button>
           </div>
         )}
       </div>
       {subtreeVisible && (
-        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} levelFontSizes={levelFontSizes} onActivate={onActivate} onGenerate={onGenerate} onSetVisibility={onSetVisibility} />)}</ul>
+        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} levelFontSizes={levelFontSizes} onActivate={onActivate} onDeleteSubtree={onDeleteSubtree} onGenerate={onGenerate} onSetVisibility={onSetVisibility} />)}</ul>
       )}
     </li>
   );
@@ -192,6 +195,12 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
     setCustomKeyword('');
   }
 
+  function removeSubtree(node: KeywordNode) {
+    if (!window.confirm(`确定删除“${node.label}”下面的全部子词吗？`)) return;
+    updateActiveTree(tree => deleteSubtree(tree, node.id));
+    setActiveNodeId(node.id);
+  }
+
   return (
     <section className="relative min-h-[calc(100vh-5rem)] overflow-hidden bg-[#f3f5fb]" aria-label="关键词探索">
       <div className="hero-grid absolute inset-0 opacity-55" />
@@ -243,7 +252,7 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
                   <span className="text-xs text-slate-400">悬停任意词，右侧内容随路径更新</span>
                 </div>
                 <div ref={treeCanvasRef} className="keyword-tree min-h-[34rem] overflow-auto px-6 py-10" data-testid="keyword-tree-canvas">
-                  <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} /></ul>
+                  <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} /></ul>
                 </div>
               </>
             ) : (

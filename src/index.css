@@ -222,6 +222,19 @@
   cursor: default;
 }
 
+.keyword-node-menu .keyword-node-menu-danger {
+  margin-top: .18rem;
+  border-top: 1px solid rgba(203, 213, 225, .68);
+  border-radius: 0 0 .46rem .46rem;
+  color: #e11d48;
+}
+
+.keyword-node-menu .keyword-node-menu-danger:hover,
+.keyword-node-menu .keyword-node-menu-danger:focus-visible {
+  background: rgba(255, 228, 230, .86);
+  color: #be123c;
+}
+
 .keyword-node:hover,
 .keyword-node:focus-visible,
 .keyword-node-active {

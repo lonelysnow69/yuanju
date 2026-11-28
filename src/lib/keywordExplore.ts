@@ -100,6 +100,15 @@ export function setSubtreeVisibility(tree: KeywordTree, nodeId: string, visible:
   return { ...tree, root, updatedAt: now };
 }
 
+export function deleteSubtree(tree: KeywordTree, nodeId: string, now = new Date().toISOString()) {
+  const root = updateNode(tree.root, nodeId, node => ({
+    ...node,
+    children: [],
+    childrenHidden: false
+  }));
+  return { ...tree, root, updatedAt: now };
+}
+
 export function visibleKeywordLevels(root: KeywordNode) {
   const levels: KeywordNode[][] = [];
   const visit = (node: KeywordNode, depth: number) => {

@@ -1,0 +1,85 @@
+const DEFAULT_ANSWER_URL = 'https://developer.zhihu.com/v1/chat/completions';
+const DEFAULT_MODEL = 'zhida-fast-1p5';
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+function compact(value, maxLength = 520) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+function buildMessages({ question, claims = [] } = {}) {
+  const excerpts = claims
+    .map(claim => compact(claim?.quote || claim?.context || '', 520))
+    .filter(Boolean)
+    .slice(0, 8);
+  return [
+    {
+      role: 'system',
+      content: '你是“前提”的回答生成器。只根据用户提供的知乎摘要回答问题。第一句话直接给答案，不要说“根据帖子”“资料显示”或复述帖子标题；随后用一到两句补充原因、条件或分歧。全文控制在 80 至 180 个汉字。不要编造摘要中没有的信息。若证据不足，直接说明缺少什么。输出纯文本，不使用标题、列表或 Markdown。'
+    },
+    {
+      role: 'user',
+      content: `问题：${compact(question, 120)}\n\n知乎摘要：\n${excerpts.map((excerpt, index) => `[${index + 1}] ${excerpt}`).join('\n')}`
+    }
+  ];
+}
+
+function createZhidaProvider(options = {}) {
+  const env = options.env || process.env;
+  const accessSecret = options.accessSecret || env.ZHIHU_ACCESS_SECRET || '';
+  const answerUrl = options.answerUrl || env.ZHIHU_ANSWER_URL || DEFAULT_ANSWER_URL;
+  const model = options.model || env.ZHIHU_ANSWER_MODEL || DEFAULT_MODEL;
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
+
+  async function answer(input = {}) {
+    const question = String(input.question || '').trim();
+    const claims = Array.isArray(input.claims) ? input.claims : [];
+    if (!question) return { ok: false, code: 'QUESTION_REQUIRED', message: '缺少需要回答的问题。' };
+    if (!claims.some(claim => String(claim?.quote || claim?.context || '').trim())) {
+      return { ok: false, code: 'SOURCE_REQUIRED', message: '缺少可用于回答的知乎摘要。' };
+    }
+    if (!accessSecret) return { ok: false, code: 'AUTH_NOT_CONFIGURED', message: '知乎直答尚未配置。' };
+    if (typeof fetchImpl !== 'function') return { ok: false, code: 'FETCH_UNAVAILABLE', message: '当前环境无法请求知乎直答。' };
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetchImpl(answerUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessSecret}`,
+          'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ model, messages: buildMessages({ question, claims }), stream: false }),
+        signal: controller.signal
+      });
+    } catch (error) {
+      return {
+        ok: false,
+        code: error?.name === 'AbortError' ? 'ZHIHU_ANSWER_TIMEOUT' : 'ZHIHU_ANSWER_NETWORK_ERROR',
+        message: error?.name === 'AbortError' ? '知乎直答超时。' : '暂时无法连接知乎直答。'
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let payload;
+    try {
+      payload = await response.json();
+    } catch {
+      return { ok: false, code: 'ZHIHU_ANSWER_INVALID_RESPONSE', message: '知乎直答返回了无法解析的数据。' };
+    }
+    const content = compact(payload?.choices?.[0]?.message?.content, 800);
+    if (!response.ok || !content) {
+      return { ok: false, code: payload?.error?.code || 'ZHIHU_ANSWER_ERROR', message: payload?.error?.message || '知乎直答暂时不可用。' };
+    }
+    return { ok: true, answer: content, model };
+  }
+
+  return { answer, configured: Boolean(accessSecret), model, transport: 'zhihu-direct-answer' };
+}
+
+module.exports = { buildMessages, createZhidaProvider, DEFAULT_ANSWER_URL, DEFAULT_MODEL };

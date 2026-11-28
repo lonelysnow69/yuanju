@@ -47,9 +47,9 @@ test('AI summary is synthesized only from the supplied brief claims', () => {
     question: '旅行只带一支镜头怎么选？',
     sourceCount: 2,
     claims: [
-      { title: '24–200 mm 覆盖大部分旅行场景' },
-      { title: '长焦镜头的重量会影响步行体验' },
-      { title: '24–200 mm 覆盖大部分旅行场景' }
+      { title: '旅行镜头怎么选 - 知乎', quote: '24–200 mm 可以覆盖大部分旅行场景。' },
+      { title: '镜头重量讨论 - 知乎', quote: '长焦镜头的重量会影响长时间步行体验。' },
+      { title: '重复帖子标题 - 知乎', quote: '24–200 mm 可以覆盖大部分旅行场景。' }
     ]
   });
   assert.equal(result.mode, 'SOURCE_SYNTHESIS');
@@ -57,7 +57,20 @@ test('AI summary is synthesized only from the supplied brief claims', () => {
   assert.equal(result.takeaways.length, 2);
   assert.ok(result.takeaways.every(item => !/[。！？!?；;]$/.test(item)));
   assert.match(result.overview, /24–200 mm/);
+  assert.doesNotMatch(result.overview, /旅行镜头怎么选/);
   assert.doesNotMatch(result.overview, /综合当前|回到原文|关于“/);
+});
+
+test('AI summary keeps a generated answer concise and strips model formatting', () => {
+  const result = buildAiSummary({ question: '食盐的主要成分是什么？', sourceCount: 1, claims: [{ quote: '食盐的主要成分是氯化钠。' }] },
+    '**食盐的主要成分是氯化钠，化学式为 NaCl。** 可以从几个层面理解： **1. 成分作用** 氯化钠提供食盐的主要咸味。 **2. 额外背景** 这段内容不应进入简短答案。');
+  assert.equal(result.mode, 'ZHIHU_DIRECT_ANSWER');
+  assert.match(result.overview, /氯化钠.*NaCl/);
+  assert.match(result.overview, /主要咸味/);
+  assert.doesNotMatch(result.overview, /\*\*|几个机制|成分作用|额外背景|1\./);
+  assert.doesNotMatch(result.overview, /。。|^[^“”]+”[，,]/);
+  assert.match(result.overview, /[。！？]$/);
+  assert.ok(result.overview.length < 180);
 });
 
 test('AI chat prefers matching Zhihu claims and reports when no article matches', () => {

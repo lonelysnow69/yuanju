@@ -10,6 +10,7 @@ const FIXTURE_MIN = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 
 const { normalizeSearchResponse, isSummaryOnly } = require(path.join(ROOT, 'server', 'zhihu', 'normalize.js'));
 const { buildSearchUrl, createZhihuProvider, normalizeCount, platformError } = require(path.join(ROOT, 'server', 'zhihu', 'provider.js'));
 const { analyzeSelectedComments, buildLiveMetrics, commentSentiment, feedbackBenchmarks } = require(path.join(ROOT, 'server', 'zhihu', 'feedback.js'));
+const { buildMessages, createZhidaProvider } = require(path.join(ROOT, 'server', 'zhihu', 'answer.js'));
 
 test('normalize keeps the documented Code / Message / Data shape', () => {
   const result = normalizeSearchResponse(FIXTURE_FULL);
@@ -142,6 +143,30 @@ test('provider converts network failures and invalid JSON into stable errors', a
   assert.equal((await invalid.search({ query: '夜景镜头' })).code, 'ZHIHU_INVALID_RESPONSE');
 });
 
+test('Zhihu direct-answer provider receives excerpts and returns a direct answer', async () => {
+  const calls = [];
+  const provider = createZhidaProvider({
+    accessSecret: 'test-secret-value',
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '食盐的主要成分是氯化钠，化学式为 NaCl。' } }] }) };
+    }
+  });
+  const result = await provider.answer({
+    question: '食盐的主要成分是什么？',
+    claims: [{ title: '帖子标题', quote: '食盐的主要成分是氯化钠。' }]
+  });
+  assert.equal(result.ok, true);
+  assert.match(result.answer, /NaCl/);
+  const body = JSON.parse(calls[0].options.body);
+  assert.equal(body.model, 'zhida-fast-1p5');
+  assert.equal(body.stream, false);
+  assert.match(body.messages[1].content, /氯化钠/);
+  assert.equal(calls[0].url.includes('test-secret-value'), false);
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-secret-value');
+  assert.match(buildMessages({ question: '为什么？', claims: [{ quote: '因为焦虑。' }] })[0].content, /第一句话直接给答案/);
+});
+
 const REAL_SECRET = process.env.ZHIHU_ACCESS_SECRET;
 const realTest = REAL_SECRET ? test : test.skip;
 
@@ -194,7 +219,10 @@ test('POST /api/search returns normalized online sources', async t => {
 
 test('POST /api/summary synthesizes the supplied brief posts', async t => {
   const { createServer } = require(path.join(ROOT, 'server', 'index.js'));
-  const server = createServer({ zhihuProvider: createZhihuProvider({ env: {} }) });
+  const server = createServer({
+    zhihuProvider: createZhihuProvider({ env: {} }),
+    zhidaProvider: { answer: async () => ({ ok: true, answer: '旅行镜头应在焦段覆盖和携带重量之间取舍。' }) }
+  });
   const port = await listen(server);
   t.after(() => server.close());
   const response = await requestJson(port, '/api/summary', {
@@ -202,13 +230,18 @@ test('POST /api/summary synthesizes the supplied brief posts', async t => {
     body: {
       question: '旅行镜头怎么选？',
       sourceCount: 2,
-      claims: [{ title: '焦段需要结合场景' }, { title: '重量影响步行体验' }]
+      claims: [
+        { title: '帖子一', quote: '焦段需要结合拍摄场景。' },
+        { title: '帖子二', quote: '重量会影响长时间步行体验。' }
+      ]
     }
   });
   assert.equal(response.status, 200);
   assert.equal(response.body.ok, true);
   assert.equal(response.body.data.sourceCount, 2);
-  assert.deepEqual(response.body.data.takeaways, ['焦段需要结合场景', '重量影响步行体验']);
+  assert.equal(response.body.data.mode, 'ZHIHU_DIRECT_ANSWER');
+  assert.match(response.body.data.overview, /焦段覆盖和携带重量/);
+  assert.doesNotMatch(response.body.data.overview, /帖子一|帖子二/);
 });
 
 test('POST /api/chat returns a direct answer with Zhihu evidence', async t => {

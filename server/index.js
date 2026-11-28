@@ -7,6 +7,7 @@ const { URL } = require('node:url');
 const { createExploreStore } = require('./explore');
 const { createZhihuProvider } = require('./zhihu/provider');
 const { buildLiveMetrics, feedbackBenchmarks } = require('./zhihu/feedback');
+const { createZhidaProvider } = require('./zhihu/answer');
 
 
 const ROOT = path.resolve(__dirname, '..');
@@ -21,6 +22,7 @@ const HOST = process.env.HOST || '::';
 const PRESET_QUESTION = '只带一支镜头，怎么选？';
 const exploreStore = createExploreStore();
 const defaultZhihuProvider = createZhihuProvider();
+const defaultZhidaProvider = createZhidaProvider();
 
 function isSpaRoute(pathname) {
   return pathname === '/' || pathname === '/explore' || pathname === '/keyword-explore' || pathname === '/brief';
@@ -97,22 +99,93 @@ function compactText(value, maxLength = 180) {
   return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
 }
 
-function buildAiSummary(input = {}) {
+function answerSentenceScore(sentence, question) {
+  const causalMarkers = ['因为', '原因', '本质', '核心', '意味着', '是', '在于', '导致', '所以', '关键'];
+  const units = matchUnits(question);
+  return causalMarkers.reduce((score, marker) => score + (sentence.includes(marker) ? 3 : 0), 0)
+    + units.reduce((score, unit) => score + (sentence.includes(unit) ? 1 : 0), 0);
+}
+
+function directAnswerFromClaims(question, claims) {
+  const candidates = claims
+    .flatMap((claim, claimIndex) => {
+      const content = compactText(claim?.quote || claim?.context || claim?.title, 520);
+      return content.split(/[。！？!?；;\n]+/u)
+        .map((sentence, sentenceIndex) => ({
+          sentence: sentence.trim(),
+          score: answerSentenceScore(sentence, question),
+          order: claimIndex * 20 + sentenceIndex
+        }));
+    })
+    .filter(item => item.sentence.length >= 8 && !/知乎\s*$/u.test(item.sentence))
+    .sort((a, b) => b.score - a.score || a.order - b.order);
+  const selected = candidates
+    .filter((item, index, values) => values.findIndex(candidate => candidate.sentence === item.sentence) === index)
+    .slice(0, 2)
+    .sort((a, b) => a.order - b.order)
+    .map(item => item.sentence.replace(/^答主(?:认为|指出|表示)?[，,:：]?/u, ''));
+  return selected.length ? `${selected.join('；')}。` : '';
+}
+
+function conciseGeneratedAnswer(value) {
+  const sourceText = String(value || '').replace(
+    /\s*\*\*\s*(?:(?:\d+|[一二三四五六七八九十]+)[.、]|第[一二三四五六七八九十]+(?:点|层|个))\s*[^*]{2,30}\*\*\s*/gu,
+    '\n'
+  );
+  const rawLines = sourceText.split(/\r?\n/u);
+  const usefulLines = rawLines.map(line => {
+    const cleaned = line
+      .replace(/\*\*|__|`|#{1,6}/g, '')
+      .replace(/^\s*(?:(?:\d+|[一二三四五六七八九十]+)[.、]|第[一二三四五六七八九十]+(?:点|层|个))\s*/u, '')
+      .trim();
+    const wasNumbered = cleaned !== line.replace(/\*\*|__|`|#{1,6}/g, '').trim();
+    // 丢掉“1. 心理唤醒机制”这类章节标题，但保留它后面的解释正文。
+    if (wasNumbered && cleaned.length <= 24 && !/[。！？!?；;：:]/u.test(cleaned)) return '';
+    if (/[：:]$/u.test(cleaned) && !/[。！？!?；;]/u.test(cleaned) && /结合|材料|资料|如下|几个|机制|原因|结果/u.test(cleaned)) return '';
+    return cleaned;
+  }).filter(Boolean);
+  let text = usefulLines.join(' ')
+    .replace(/\s+(?:(?:\d+|[一二三四五六七八九十]+)[.、]|第[一二三四五六七八九十]+(?:点|层|个))\s*/gu, '。')
+    .replace(/(?:结合|综合|可以从)[^。！？!?]{0,40}(?:几个层面|如下|几个机制|结果|理解)[^：:。！？!?]*[：:]\s*/gu, '')
+    .replace(/^\s*[“”"']|[“”"']\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const sentences = text.split(/(?<=[。！？!?；;])/u)
+    .map(item => item.trim())
+    .filter(item => {
+      if (!item) return false;
+      const core = item.replace(/[。！？!?；;]+$/u, '').trim();
+      return !(/[：:]$/u.test(core) && /结合|如下|几个层面|可以从|材料|机制|结果|原因/u.test(core));
+    });
+  let answer = '';
+  for (const sentence of sentences) {
+    if (answer && answer.length + sentence.length > 260) break;
+    answer += sentence;
+    if (sentences.length > 1 && answer.split(/[。！？!?；;]/u).filter(Boolean).length >= 2) break;
+  }
+  answer = (answer || text)
+    .replace(/^([^“”]{1,80})”([，,])/u, '$1$2')
+    .replace(/([。！？!?；;])\s*[。；]+/gu, '$1')
+    .replace(/[：:，,、；;\s]+$/u, '')
+    .trim();
+  if (answer && !/[。！？!?]$/u.test(answer)) answer += '。';
+  return compactText(answer, 280);
+}
+
+function buildAiSummary(input = {}, generatedAnswer = '') {
   const question = compactText(input.question, 80);
   const claims = Array.isArray(input.claims) ? input.claims : [];
-  const takeaways = claims
-    .map(claim => compactText(claim?.title, 54).replace(/[。！？!?；;]+$/u, ''))
+  const overview = conciseGeneratedAnswer(generatedAnswer) || directAnswerFromClaims(question, claims);
+  const takeaways = overview.split(/[。！？!?；;]+/u)
+    .map(item => compactText(item, 80))
     .filter((value, index, values) => value && values.indexOf(value) === index)
     .slice(0, 3);
-  const joined = takeaways.slice(0, 2).join('；');
   const sourceCount = Math.max(0, Number(input.sourceCount) || 0);
   return {
-    overview: joined
-      ? `${joined}。这些结论会随使用场景、样本范围和来源语境变化。`
-      : `当前资料不足以对“${question}”形成稳定结论。`,
+    overview: overview || `现有摘要不足以直接回答“${question}”。`,
     takeaways,
     sourceCount,
-    mode: 'SOURCE_SYNTHESIS'
+    mode: generatedAnswer ? 'ZHIHU_DIRECT_ANSWER' : 'SOURCE_SYNTHESIS'
   };
 }
 
@@ -267,6 +340,7 @@ function mimeFor(file) {
 function createServer(options = {}) {
   const activeExploreStore = options.exploreStore || exploreStore;
   const zhihuProvider = options.zhihuProvider || defaultZhihuProvider;
+  const zhidaProvider = options.zhidaProvider || defaultZhidaProvider;
 
   return http.createServer((req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -326,10 +400,11 @@ function createServer(options = {}) {
 
     if (url.pathname === '/api/summary' && req.method === 'POST') {
       readJsonBody(req)
-        .then(body => {
+        .then(async body => {
           const question = String(body?.question ?? '').trim();
           if (!question) return sendJson(res, 400, { ok: false, code: 'QUESTION_REQUIRED', message: '缺少需要总结的问题。' });
-          return sendJson(res, 200, { ok: true, data: buildAiSummary(body) });
+          const generated = await zhidaProvider.answer(body);
+          return sendJson(res, 200, { ok: true, data: buildAiSummary(body, generated.ok ? generated.answer : '') });
         })
         .catch(error => sendJson(res, error.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, code: error.message }));
       return;

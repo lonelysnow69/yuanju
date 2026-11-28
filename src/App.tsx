@@ -75,6 +75,7 @@ import {
 } from '@/lib/userLibrary';
 import { AiSummary, generateAiSummary } from '@/lib/aiSummary';
 import { buildFollowUpQuestions } from '@/lib/followUpQuestions';
+import { topicTagForQuestion } from '@/lib/topicTags';
 
 const statusStyle: Record<BriefStatus, { label: string; className: string; dot: string }> = {
   QUOTE: { label: '原文陈述', className: 'border-emerald-200 bg-emerald-50 text-emerald-800', dot: 'bg-emerald-500' },
@@ -181,7 +182,7 @@ type DeckItem = {
   id: string;
   question: string;
   brief: PresetBrief | null;
-  isRecent: boolean;
+  topicTag: string;
 };
 
 type CaseDeckProps = {
@@ -279,7 +280,7 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
             <div className="relative flex h-full flex-col">
               <div className="flex items-center justify-between gap-4">
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-sm font-semibold">
-                  <Icon className="h-4 w-4" style={{ color: theme.accent }} />{item.isRecent ? '最近搜索' : item.brief?.shortTitle}
+                  <Icon className="h-4 w-4" style={{ color: theme.accent }} />{item.topicTag}
                 </span>
                 <span className="text-sm font-medium tracking-[.14em] text-white/40">{item.brief?.category ?? '等待资料'}</span>
               </div>
@@ -407,18 +408,21 @@ function App() {
   const providerLabels = Array.from(new Set(brief.sources.map(source => source.provider)));
   const savedCount = library.favorites.length + library.follows.length;
   const deckItems = useMemo<DeckItem[]>(() => {
-    const recentItems = recentSearches.map(item => ({
-      id: item.id,
-      question: item.question,
-      brief: (item.caseId ? cases.find(candidate => candidate.id === item.caseId) : undefined)
+    const recentItems = recentSearches.map(item => {
+      const matchedBrief = (item.caseId ? cases.find(candidate => candidate.id === item.caseId) : undefined)
         ?? findPresetBrief(item.question, cases)
-        ?? null,
-      isRecent: true
-    }));
+        ?? null;
+      return {
+        id: item.id,
+        question: item.question,
+        brief: matchedBrief,
+        topicTag: topicTagForQuestion(item.question, matchedBrief)
+      };
+    });
     const representedCases = new Set(recentItems.flatMap(item => item.brief ? [item.brief.id] : []));
     const defaults = cases
       .filter(item => !representedCases.has(item.id))
-      .map(item => ({ id: `default:${item.id}`, question: item.question, brief: item, isRecent: false }));
+      .map(item => ({ id: `default:${item.id}`, question: item.question, brief: item, topicTag: item.shortTitle }));
     return [...recentItems, ...defaults].slice(0, 4);
   }, [cases, recentSearches]);
   const selectedExploreBoard = exploreData.boards.find(board => board.id === activeExploreBoard) ?? exploreData.boards[0];

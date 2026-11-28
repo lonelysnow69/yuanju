@@ -115,7 +115,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '生成简报' }));
     expect(await screen.findByRole('heading', { name: '手机充电简报' })).toBeInTheDocument();
     const recentCard = screen.getByRole('button', { name: '打开案例：手机整夜充电会伤电池吗？' });
-    expect(within(recentCard).getByText('最近搜索')).toBeInTheDocument();
+    expect(within(recentCard).getByText('手机电池')).toBeInTheDocument();
+    expect(within(recentCard).queryByText('最近搜索')).not.toBeInTheDocument();
     expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(1);
   });
 

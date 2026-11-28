@@ -1,0 +1,48 @@
+{
+  "Code": 0,
+  "Message": "success",
+  "Data": {
+    "HasMore": false,
+    "SearchHashId": "00000000000000000000000000000000",
+    "Items": [
+      {
+        "Title": "刚入手一个入门相机,夜景选什么镜头比较好呢? - 知乎",
+        "ContentType": "Answer",
+        "ContentID": "48391107693",
+        "ContentText": "大光圈定焦在<em>夜景</em>下更容易压住感光度。快门速度 1/128 秒比较稳妥，拍完记得放大回看，检查一下有没有糊片。",
+        "Url": "https://www.zhihu.com/question/6009769571/answer/48391107693?utm_medium=openapi_platform&utm_source=000000000000",
+        "CommentCount": 1,
+        "VoteUpCount": 2,
+        "AuthorName": "示例答主甲",
+        "AuthorAvatar": "https://picx.zhimg.com/50/v2-0000000000000000000000000000000_l.jpg?source=00000000",
+        "AuthorBadge": "",
+        "AuthorBadgeText": "",
+        "AuthorSignature": "example-author-token",
+        "Headline": "示例简介。",
+        "CreateTime": 1733356800,
+        "EditTime": 1733356800,
+        "AuthorityLevel": "4",
+        "RankingScore": 1.2818,
+        "CommentInfoList": [
+          { "Content": "示例精选评论内容。" }
+        ]
+      },
+      {
+        "Title": "示例长文标题 - 知乎",
+        "ContentType": "Article",
+        "ContentID": "-2697607268607915718",
+        "ContentText": "示例文章摘要，仅用于测试解析逻辑，不包含任何真实用户凭据。",
+        "Url": "https://zhuanlan.zhihu.com/p/2109013277527298243?utm_medium=openapi_platform&utm_source=000000000000",
+        "CommentCount": 0,
+        "VoteUpCount": 135,
+        "AuthorName": "示例机构号",
+        "AuthorAvatar": "https://pica.zhimg.com/v2-0000000000000000000000000000000_l.png?source=00000000",
+        "AuthorBadge": "https://pica.zhimg.com/v2-1111111111111111111111111111111_l.png?source=00000000",
+        "AuthorBadgeText": "已认证机构号",
+        "EditTime": 1763654400,
+        "AuthorityLevel": "2",
+        "RankingScore": 1.2307
+      }
+    ]
+  }
+}

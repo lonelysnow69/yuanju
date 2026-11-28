@@ -4,6 +4,8 @@ const path = require('node:path');
 const os = require('node:os');
 const { URL } = require('node:url');
 const { createExploreStore } = require('./explore');
+const { createZhihuProvider } = require('./zhihu/provider');
+
 
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'dist');
@@ -14,6 +16,7 @@ const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || '::';
 const PRESET_QUESTION = '只带一支镜头，怎么选？';
 const exploreStore = createExploreStore();
+const defaultZhihuProvider = createZhihuProvider();
 
 function isSpaRoute(pathname) {
   return pathname === '/' || pathname === '/explore' || pathname === '/keyword-explore' || pathname === '/brief';
@@ -107,6 +110,8 @@ function mimeFor(file) {
 
 function createServer(options = {}) {
   const activeExploreStore = options.exploreStore || exploreStore;
+  const zhihuProvider = options.zhihuProvider || defaultZhihuProvider;
+
   return http.createServer((req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true, service: 'qian-ti-mvp' });
@@ -125,6 +130,36 @@ function createServer(options = {}) {
       return;
     }
     if (url.pathname === '/api/explore/search') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
+    if (url.pathname === '/api/search' && req.method === 'POST') {
+      readJsonBody(req)
+        .then(async body => {
+          const query = String(body?.query ?? '').trim();
+          if (!query) return sendJson(res, 400, { ok: false, code: 'QUERY_REQUIRED', message: '请输入检索问题。' });
+          const result = await zhihuProvider.search({ query, count: body?.count });
+          if (!result.ok) {
+            const unavailable = result.code === 'CLI_NOT_CONFIGURED' || result.code === 'CLI_UNAVAILABLE';
+            return sendJson(res, unavailable ? 503 : 502, {
+              ok: false,
+              code: result.code,
+              message: result.message
+            });
+          }
+          // 只返回标准化来源；摘要标记为 SUMMARY，不产出原文断言。
+          return sendJson(res, 200, {
+            ok: true,
+            mode: 'ONLINE_SOURCES',
+            query,
+            provider: '知乎',
+            sourceCount: result.items.length,
+            hasMore: result.hasMore,
+            sources: result.items
+          });
+        })
+        .catch(error => sendJson(res, error.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, code: error.message }));
+      return;
+    }
+    if (url.pathname === '/api/search') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
+
     if (url.pathname === '/api/cases/lens-selection') return sendJson(res, 200, readCase());
     if (url.pathname.startsWith('/api/cases/')) {
       const caseData = readCase(url.pathname.slice('/api/cases/'.length));

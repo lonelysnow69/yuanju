@@ -1,0 +1,26 @@
+{
+  "Code": 0,
+  "Message": "success",
+  "Data": {
+    "HasMore": false,
+    "SearchHashId": "11111111111111111111111111111111",
+    "Items": [
+      {
+        "Title": "示例标题 - 知乎",
+        "ContentType": "Answer",
+        "ContentID": "1234567890123456789",
+        "ContentText": "只有必选字段的最小结果项。",
+        "Url": "https://www.zhihu.com/answer/1234567890123456789?utm_medium=openapi_platform&utm_source=111111111111",
+        "CommentCount": 0,
+        "VoteUpCount": 0,
+        "AuthorName": "知乎用户",
+        "AuthorAvatar": "",
+        "AuthorBadge": "",
+        "AuthorBadgeText": "",
+        "EditTime": 1733356800,
+        "AuthorityLevel": "1",
+        "RankingScore": 1.0
+      }
+    ]
+  }
+}

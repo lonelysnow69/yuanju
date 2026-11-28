@@ -156,6 +156,7 @@ describe('App', () => {
     renderApp();
 
     fireEvent.click(screen.getAllByRole('button', { name: /收藏答案：/ })[0]);
+    expect(screen.getByTestId('profile-action-count')).toHaveTextContent('1');
     fireEvent.click(screen.getByRole('button', { name: /我的1/ }));
     expect(await screen.findByRole('heading', { name: '我的' })).toBeInTheDocument();
     const profile = screen.getByRole('dialog');
@@ -163,6 +164,23 @@ describe('App', () => {
     favoritesTab.focus();
     fireEvent.keyDown(favoritesTab, { key: 'Enter', code: 'Enter' });
     expect(within(profile).getByText(/24–200 mm 覆盖超过九成/)).toBeInTheDocument();
+  });
+
+  it('keeps search history out of the My navigation badge', () => {
+    window.localStorage.setItem(USER_LIBRARY_KEY, JSON.stringify({
+      ...emptyUserLibrary,
+      history: [
+        { id: 'search:first', question: '第一个搜索问题', searchedAt: '2026-11-28T06:00:00.000Z' },
+        { id: 'search:second', question: '第二个搜索问题', searchedAt: '2026-11-28T06:10:00.000Z' }
+      ]
+    }));
+    renderApp();
+
+    expect(screen.getByRole('button', { name: '我的' })).toBeInTheDocument();
+    expect(screen.queryByTestId('profile-action-count')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '我的' }));
+    expect(within(screen.getByRole('dialog')).getByRole('tab', { name: '记录 2' })).toBeInTheDocument();
   });
 
   it('shows a next-open notice when a followed author source changes', async () => {

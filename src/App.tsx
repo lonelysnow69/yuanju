@@ -356,7 +356,7 @@ function App() {
 
   const statusCount = new Set(brief.claims.map(claim => claim.status)).size;
   const providerLabels = Array.from(new Set(brief.sources.map(source => source.provider)));
-  const savedCount = library.favorites.length + library.history.length;
+  const savedCount = library.favorites.length + library.follows.length;
   const deckItems = useMemo<DeckItem[]>(() => {
     const recentItems = recentSearches.map(item => ({
       id: item.id,
@@ -540,7 +540,7 @@ function App() {
               >{label}</button>
             ))}
           </nav>
-          <Button variant="ghost" size="sm" aria-label={`我的${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">我的</span>{savedCount > 0 && <span className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
+          <Button variant="ghost" size="sm" aria-label={`我的${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">我的</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
         </div>
       </header>
 

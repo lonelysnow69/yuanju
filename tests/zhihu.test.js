@@ -172,7 +172,9 @@ test('provider never passes a secret on the command line', async () => {
     }
   });
   await provider.search({ query: '夜景镜头' });
-  assert.ok(seen.every(line => !/--secret|access.?secret|REDACTED-SECRET/i.test(line)));
+  // 参数里只允许出现搜索命令本身，不允许出现任何凭据开关或 40 位十六进制串。
+  assert.ok(seen.every(line => !/--secret|access.?secret/i.test(line)));
+  assert.ok(seen.every(line => !/[0-9a-f]{40}/i.test(line)));
 });
 
 test('provider surfaces a missing binary as CLI_UNAVAILABLE, not a crash', async () => {

@@ -664,7 +664,7 @@ function App() {
                   <div className="flex items-start gap-4">
                     <span className="mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600"><BookOpenText className="h-5 w-5" /></span>
                     <div>
-                      <div className="flex flex-wrap items-center gap-2"><Badge className="border-indigo-200 bg-indigo-50 text-indigo-700">固定整理</Badge><span className="text-sm text-muted-foreground">更新于 {brief.updatedAt}</span></div>
+                      <div className="flex flex-wrap items-center gap-2"><Badge className="border-indigo-200 bg-indigo-50 text-indigo-700">{brief.modeLabel}</Badge><span className="text-sm text-muted-foreground">更新于 {brief.updatedAt}</span></div>
                       <h3 className="mt-2 text-xl font-semibold tracking-tight md:text-2xl">{brief.question}</h3>
                     </div>
                   </div>

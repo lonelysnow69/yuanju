@@ -101,6 +101,32 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/');
   });
 
+  it('labels a generated brief as a real Zhihu online search result', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const onlineQuestion = '夜景拍摄时应该如何选择镜头？';
+    const onlineBrief = {
+      ...bundledCases[0],
+      id: 'online-night-lens',
+      shortTitle: '夜景镜头',
+      question: onlineQuestion,
+      mode: 'ONLINE',
+      modeLabel: '知乎在线检索'
+    };
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('/api/brief')) return { ok: true, json: async () => ({ ok: true, mode: 'ONLINE', data: onlineBrief }) };
+      if (url === '/api/cases') return { ok: true, json: async () => bundledCases };
+      return { ok: true, json: async () => ({ boards: [] }) };
+    }));
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: '输入问题' }), { target: { value: onlineQuestion } });
+    fireEvent.click(screen.getByRole('button', { name: '生成简报' }));
+
+    expect(await screen.findByText('知乎在线检索')).toBeInTheDocument();
+    expect(screen.queryByText('固定整理')).not.toBeInTheDocument();
+  });
+
   it('opens the evidence panel for the active case', async () => {
     renderApp();
 

@@ -40,10 +40,11 @@ type KeywordTreeNodeViewProps = {
   activeId: string;
   levelFontSizes: number[];
   onActivate: (node: KeywordNode) => void;
+  onGenerate: (node: KeywordNode) => void;
   onSetVisibility: (node: KeywordNode, visible: boolean) => void;
 };
 
-function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate, onSetVisibility }: KeywordTreeNodeViewProps) {
+function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate, onGenerate, onSetVisibility }: KeywordTreeNodeViewProps) {
   const hasChildren = node.children.length > 0;
   const subtreeVisible = hasChildren && !node.childrenHidden;
   const fontSize = levelFontSizes[depth] ?? Math.max(8, 16 - depth * 1.5);
@@ -61,7 +62,10 @@ function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate
           className={cn('keyword-node', depth === 0 && 'keyword-node-root', node.id === activeId && 'keyword-node-active')}
           onMouseEnter={() => onActivate(node)}
           onFocus={() => onActivate(node)}
-          onClick={() => onActivate(node)}
+          onClick={() => {
+            onActivate(node);
+            if (!hasChildren) onGenerate(node);
+          }}
           aria-pressed={node.id === activeId}
           aria-expanded={hasChildren ? subtreeVisible : undefined}
           style={nodeStyle}
@@ -71,17 +75,19 @@ function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate
           <span>{node.label}</span>
           <small>{hasChildren ? `${node.children.length} 个分支${subtreeVisible ? '' : ' · 已隐藏'}` : '叶节点'}</small>
         </button>
-        <div
-          className="keyword-node-menu keyword-node-menu-light keyword-node-menu-compact"
-          role="menu"
-          aria-label={`${node.label}子树显示设置`}
-        >
-          <button type="button" role="menuitem" disabled={!subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, false); }}>隐藏子树</button>
-          <button type="button" role="menuitem" disabled={!hasChildren || subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, true); }}>展现子树</button>
-        </div>
+        {hasChildren && (
+          <div
+            className="keyword-node-menu keyword-node-menu-light keyword-node-menu-compact keyword-node-menu-hover-stable"
+            role="menu"
+            aria-label={`${node.label}子树显示设置`}
+          >
+            <button type="button" role="menuitem" disabled={!subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, false); }}>隐藏子树</button>
+            <button type="button" role="menuitem" disabled={subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, true); }}>展现子树</button>
+          </div>
+        )}
       </div>
       {subtreeVisible && (
-        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} levelFontSizes={levelFontSizes} onActivate={onActivate} onSetVisibility={onSetVisibility} />)}</ul>
+        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} levelFontSizes={levelFontSizes} onActivate={onActivate} onGenerate={onGenerate} onSetVisibility={onSetVisibility} />)}</ul>
       )}
     </li>
   );
@@ -237,7 +243,7 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
                   <span className="text-xs text-slate-400">悬停任意词，右侧内容随路径更新</span>
                 </div>
                 <div ref={treeCanvasRef} className="keyword-tree min-h-[34rem] overflow-auto px-6 py-10" data-testid="keyword-tree-canvas">
-                  <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} /></ul>
+                  <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} /></ul>
                 </div>
               </>
             ) : (

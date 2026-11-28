@@ -258,18 +258,23 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '关键词探索' }));
 
     const canvas = screen.getByTestId('keyword-tree-canvas');
-    const relatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
+    const hikingNode = within(canvas).getByRole('button', { name: /徒步负重/ });
+    expect(within(canvas).queryByRole('menu', { name: '徒步负重子树显示设置', hidden: true })).not.toBeInTheDocument();
+    fireEvent.mouseEnter(hikingNode);
+    expect(within(canvas).queryByRole('menu', { name: '徒步负重子树显示设置', hidden: true })).not.toBeInTheDocument();
+    fireEvent.click(hikingNode);
+    expect(within(canvas).getByRole('button', { name: /器材重量/ })).toBeInTheDocument();
+    expect(within(canvas).getByRole('menu', { name: '徒步负重子树显示设置', hidden: true })).toBeInTheDocument();
+
     fireEvent.click(within(canvas).getByRole('button', { name: /旅行镜头/ }));
-    fireEvent.click(within(relatedPanel).getByRole('button', { name: '智能生成 5 个子词' }));
     expect(within(canvas).getByRole('button', { name: /焦段覆盖/ })).toBeInTheDocument();
 
     fireEvent.click(within(canvas).getByRole('button', { name: /城市漫步/ }));
-    fireEvent.click(within(relatedPanel).getByRole('button', { name: '智能生成 5 个子词' }));
     expect(within(canvas).getByRole('button', { name: /焦段覆盖/ })).toBeInTheDocument();
     expect(within(canvas).getByRole('button', { name: /街头摄影/ })).toBeInTheDocument();
 
     const travelMenu = within(canvas).getByRole('menu', { name: '旅行镜头子树显示设置', hidden: true });
-    expect(travelMenu).toHaveClass('keyword-node-menu-light', 'keyword-node-menu-compact');
+    expect(travelMenu).toHaveClass('keyword-node-menu-light', 'keyword-node-menu-compact', 'keyword-node-menu-hover-stable');
     const hideSubtree = within(travelMenu).getByRole('menuitem', { name: '隐藏子树', hidden: true });
     const showSubtree = within(travelMenu).getByRole('menuitem', { name: '展现子树', hidden: true });
     expect(hideSubtree).toBeEnabled();

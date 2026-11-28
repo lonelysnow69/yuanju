@@ -176,6 +176,15 @@
   transform: translateY(-50%) rotate(45deg);
 }
 
+.keyword-node-menu::after {
+  content: "";
+  position: absolute;
+  top: -.25rem;
+  bottom: -.25rem;
+  left: -.5rem;
+  width: .55rem;
+}
+
 .keyword-node-shell:hover,
 .keyword-node-shell:focus-within { z-index: 40; }
 

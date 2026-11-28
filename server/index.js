@@ -1,4 +1,5 @@
 const http = require('node:http');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -8,6 +9,8 @@ const { createZhihuProvider } = require('./zhihu/provider');
 
 
 const ROOT = path.resolve(__dirname, '..');
+const ENV_FILE = path.join(ROOT, '.env');
+if (fs.existsSync(ENV_FILE) && typeof process.loadEnvFile === 'function') process.loadEnvFile(ENV_FILE);
 const PUBLIC_DIR = path.join(ROOT, 'dist');
 const CASE_DIR = path.join(ROOT, 'data', 'cases');
 const CASE_FILES = ['lens-selection.json', 'battery-charging.json', 'caffeine-sleep.json', 'safe-listening.json'];
@@ -88,6 +91,92 @@ function buildBrief(question) {
   return { ok: true, mode: 'PRESET', data: caseData };
 }
 
+function compactText(value, maxLength = 180) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+function stableId(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 16);
+}
+
+function buildOnlineBrief(question, searchResult) {
+  const requested = String(question || '').trim();
+  const retrievedAt = new Date();
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(retrievedAt);
+  const version = `知乎在线搜索 · ${date}`;
+  const sources = searchResult.items.map((item, index) => ({
+    id: `zhihu-${stableId(item.contentId || item.url || index)}`,
+    author: item.authorName || '知乎用户',
+    provider: '知乎',
+    title: compactText(item.title || '知乎内容', 90),
+    url: item.url,
+    version
+  }));
+  const claims = searchResult.items.map((item, index) => {
+    const source = sources[index];
+    const summary = compactText(item.summary || item.text || item.title, 220);
+    const contentType = item.contentType || 'content';
+    return {
+      id: `claim-${stableId(`${requested}:${item.contentId || item.url}`)}`,
+      focusId: 'all',
+      author: source.author,
+      sourceId: source.id,
+      type: contentType === 'answer' ? '知乎回答摘要' : '知乎内容摘要',
+      evidenceForm: '知乎开放平台搜索摘要',
+      status: 'SUMMARY',
+      statusLabel: '搜索摘要',
+      title: compactText(item.title || summary, 110),
+      conditions: [
+        { label: '来源类型', value: contentType },
+        { label: '检索问题', value: requested },
+        { label: '核对边界', value: '当前展示搜索摘要，需回到知乎原文确认完整语境' }
+      ],
+      quote: summary,
+      context: '这是知乎开放平台返回的搜索摘要，不是回答全文，也不作为逐字引文。页面保留作者与原文链接，方便继续核对。',
+      location: '知乎开放平台搜索结果摘要',
+      sourceVersion: version
+    };
+  });
+
+  return {
+    id: `online-${stableId(requested)}`,
+    title: compactText(requested, 36),
+    shortTitle: compactText(requested, 12),
+    category: '知乎检索',
+    mode: 'ONLINE',
+    modeLabel: '知乎在线检索',
+    updatedAt: date,
+    question: requested,
+    sourceCount: sources.length,
+    sources,
+    focuses: [{ id: 'all', label: '全部来源' }],
+    relatedQuestions: [
+      { question: `${requested} 有哪些相反观点？`, note: '继续寻找不同结论与适用条件' },
+      { question: `${requested} 在什么条件下结论会变化？`, note: '补充对象、场景和限制条件' },
+      { question: `${requested} 还有哪些信息需要核对？`, note: '检查搜索摘要未覆盖的资料缺口' }
+    ],
+    claims
+  };
+}
+
+async function generateBrief(question, zhihuProvider) {
+  const preset = buildBrief(question);
+  if (preset.ok || preset.code === 'QUESTION_REQUIRED') return preset;
+  const result = await zhihuProvider.search({ query: question, count: 6 });
+  if (!result.ok) return { ok: false, mode: 'ONLINE', code: result.code, message: result.message, fallback: preset.fallback };
+  if (!result.items.length) {
+    return {
+      ok: false,
+      mode: 'ONLINE',
+      code: 'NO_ZHIHU_RESULTS',
+      message: '知乎暂未返回与这个问题相关的内容，请换一种更具体的问法。',
+      fallback: preset.fallback
+    };
+  }
+  return { ok: true, mode: 'ONLINE', data: buildOnlineBrief(question, result) };
+}
+
 function mimeFor(file) {
   const extension = path.extname(file).toLowerCase();
   const mimeTypes = {
@@ -115,6 +204,14 @@ function createServer(options = {}) {
   return http.createServer((req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true, service: 'qian-ti-mvp' });
+    if (url.pathname === '/api/integrations/zhihu' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        ok: true,
+        configured: zhihuProvider.configured === true,
+        transport: zhihuProvider.transport || 'custom'
+      });
+    }
+    if (url.pathname === '/api/integrations/zhihu') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
     if (url.pathname === '/api/cases') return sendJson(res, 200, readCases());
     if (url.pathname === '/api/explore' && req.method === 'GET') return sendJson(res, 200, activeExploreStore.getBoards());
     if (url.pathname === '/api/explore' && req.method !== 'GET') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
@@ -137,8 +234,8 @@ function createServer(options = {}) {
           if (!query) return sendJson(res, 400, { ok: false, code: 'QUERY_REQUIRED', message: '请输入检索问题。' });
           const result = await zhihuProvider.search({ query, count: body?.count });
           if (!result.ok) {
-            const unavailable = result.code === 'CLI_NOT_CONFIGURED' || result.code === 'CLI_UNAVAILABLE';
-            return sendJson(res, unavailable ? 503 : 502, {
+            const statuses = { AUTH_NOT_CONFIGURED: 503, AUTH_FAILED: 401, RATE_LIMITED: 429, INVALID_REQUEST: 400 };
+            return sendJson(res, statuses[result.code] || 502, {
               ok: false,
               code: result.code,
               message: result.message
@@ -165,7 +262,12 @@ function createServer(options = {}) {
       const caseData = readCase(url.pathname.slice('/api/cases/'.length));
       return caseData ? sendJson(res, 200, caseData) : sendJson(res, 404, { ok: false, code: 'CASE_NOT_FOUND' });
     }
-    if (url.pathname === '/api/brief' && req.method === 'GET') return sendJson(res, 200, buildBrief(url.searchParams.get('question')));
+    if (url.pathname === '/api/brief' && req.method === 'GET') {
+      generateBrief(url.searchParams.get('question'), zhihuProvider)
+        .then(result => sendJson(res, result.ok ? 200 : result.code === 'QUESTION_REQUIRED' ? 400 : result.code === 'AUTH_FAILED' ? 401 : result.code === 'RATE_LIMITED' ? 429 : result.code === 'AUTH_NOT_CONFIGURED' ? 503 : 502, result))
+        .catch(() => sendJson(res, 500, { ok: false, code: 'BRIEF_GENERATION_FAILED', message: '在线简报生成失败，请稍后重试。' }));
+      return;
+    }
     if (url.pathname === '/api/brief' && req.method !== 'GET') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
 
     const requested = isSpaRoute(url.pathname) ? '/index.html' : url.pathname;
@@ -196,4 +298,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildBrief, createServer, exploreStore, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };
+module.exports = { buildBrief, buildOnlineBrief, createServer, exploreStore, generateBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };

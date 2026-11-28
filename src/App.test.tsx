@@ -99,7 +99,7 @@ describe('App', () => {
     expect(within(explore).getByRole('tabpanel', { name: '日常生活热榜' })).toBeInTheDocument();
   });
 
-  it('searches a ranked question and moves it into the recent four-card deck', async () => {
+  it('prefills a ranked question and waits for the user to generate the brief', async () => {
     renderApp();
     fireEvent.click(screen.getByRole('button', { name: '热门探索' }));
 
@@ -107,25 +107,65 @@ describe('App', () => {
     fireEvent.click(within(explore).getByRole('button', { name: '搜索热榜问题：手机整夜充电会伤电池吗？' }));
 
     expect(screen.getByRole('textbox', { name: '输入问题' })).toHaveValue('手机整夜充电会伤电池吗？');
-    expect(screen.getByRole('button', { name: /检索资料/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '生成简报' })).toBeEnabled();
+    expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /打开案例：/ })).toHaveLength(4);
+    expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(0);
 
+    fireEvent.click(screen.getByRole('button', { name: '生成简报' }));
     expect(await screen.findByRole('heading', { name: '手机充电简报' })).toBeInTheDocument();
     const recentCard = screen.getByRole('button', { name: '打开案例：手机整夜充电会伤电池吗？' });
     expect(within(recentCard).getByText('最近搜索')).toBeInTheDocument();
     expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(1);
   });
 
-  it('submits a related question immediately and keeps it in the question field', async () => {
+  it('prefills a related question without generating until the user confirms', async () => {
     renderApp();
 
     expect(screen.getByRole('heading', { name: '猜你想问' })).toBeInTheDocument();
     const related = screen.getByRole('button', { name: /长焦覆盖更多，为什么不一定更适合旅行/ });
     fireEvent.click(related);
     expect(screen.getByRole('textbox', { name: '输入问题' })).toHaveValue('长焦覆盖更多，为什么不一定更适合旅行？');
-    expect(screen.getByRole('button', { name: /检索资料/ })).toBeDisabled();
-    expect(await screen.findByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '生成简报' })).toBeEnabled();
+    expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: '生成简报' }));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(1));
     expect(window.location.pathname).toBe('/');
+  });
+
+  it('adds an AI summary module without changing the existing brief cards', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/summary') {
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            data: {
+              overview: '综合当前帖子，旅行镜头的选择取决于焦段覆盖、重量和实际步行场景。',
+              takeaways: ['焦段覆盖不是唯一标准', '重量会影响长时间携带'],
+              sourceCount: 2,
+              mode: 'SOURCE_SYNTHESIS'
+            }
+          })
+        };
+      }
+      return { ok: true, json: async () => bundledCases };
+    }));
+    render(<App />);
+
+    expect(screen.queryByTestId('ai-summary-module')).not.toBeInTheDocument();
+    const originalCards = screen.getAllByRole('button', { name: '查看依据' }).length;
+    fireEvent.click(screen.getByRole('switch', { name: 'AI总结' }));
+
+    const module = await screen.findByTestId('ai-summary-module');
+    expect(within(module).getByRole('heading', { name: 'AI总结' })).toBeInTheDocument();
+    expect(within(module).getByText(/旅行镜头的选择取决于焦段覆盖/)).toBeInTheDocument();
+    expect(within(module).getByText('综合 2 个来源生成，结论仍需回到原文核对。')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: '查看依据' })).toHaveLength(originalCards);
+    expect(screen.getByRole('switch', { name: 'AI总结' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('labels a generated brief as a real Zhihu online search result', async () => {

@@ -72,6 +72,8 @@ import {
   toggleFavorite,
   toggleFollow
 } from '@/lib/userLibrary';
+import { AiSummary, generateAiSummary } from '@/lib/aiSummary';
+import { buildFollowUpQuestions } from '@/lib/followUpQuestions';
 
 const statusStyle: Record<BriefStatus, { label: string; className: string; dot: string }> = {
   QUOTE: { label: '原文陈述', className: 'border-emerald-200 bg-emerald-50 text-emerald-800', dot: 'bg-emerald-500' },
@@ -317,6 +319,10 @@ function App() {
   const [activeExploreBoard, setActiveExploreBoard] = useState('all');
   const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>(() => loadRecentSearches());
   const [activeDeckId, setActiveDeckId] = useState('');
+  const [aiSummaryEnabled, setAiSummaryEnabled] = useState(false);
+  const [aiSummary, setAiSummary] = useState<AiSummary | null>(null);
+  const [aiSummaryLoading, setAiSummaryLoading] = useState(false);
+  const [aiSummaryError, setAiSummaryError] = useState<string | null>(null);
 
   useEffect(() => {
     loadPresetBriefs()
@@ -350,6 +356,30 @@ function App() {
   useEffect(() => {
     if (libraryReady) setAuthorUpdates(detectAuthorUpdates(library, cases));
   }, [cases, library, libraryReady]);
+
+  useEffect(() => {
+    if (!aiSummaryEnabled) {
+      setAiSummary(null);
+      setAiSummaryError(null);
+      setAiSummaryLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setAiSummary(null);
+    setAiSummaryError(null);
+    setAiSummaryLoading(true);
+    generateAiSummary(brief)
+      .then(result => {
+        if (!cancelled) setAiSummary(result);
+      })
+      .catch(caught => {
+        if (!cancelled) setAiSummaryError(caught instanceof Error ? caught.message : 'AI 总结暂时无法生成');
+      })
+      .finally(() => {
+        if (!cancelled) setAiSummaryLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [aiSummaryEnabled, brief]);
 
   const visibleClaims = useMemo(
     () => brief.claims.filter(claim => activeFocus === 'all' || claim.focusId === activeFocus),
@@ -387,6 +417,7 @@ function App() {
   const exploreIntentSummary = summarizeExploreIntents(selectedExploreBoard.items);
   const exploreIntentTotal = Math.max(1, selectedExploreBoard.items.length);
   const exploreIntentColors = ['#818cf8', '#22d3ee', '#a3e635', '#fb923c'];
+  const followUpQuestions = useMemo(() => buildFollowUpQuestions(brief), [brief]);
   let exploreIntentCursor = 0;
   const exploreIntentGradient = `conic-gradient(${exploreIntentSummary.map((intent, index) => {
     const start = exploreIntentCursor;
@@ -479,7 +510,7 @@ function App() {
       setQuestion(item.question);
       return;
     }
-    void continueWith(item.question);
+    prefillQuestion(item.question);
   }
 
   async function generateBrief(input: string) {
@@ -517,11 +548,12 @@ function App() {
     showBriefSection();
   }
 
-  async function continueWith(questionText: string) {
+  function prefillQuestion(questionText: string) {
     if (loading) return;
     setQuestion(questionText);
+    setError(null);
     navigateTo('search');
-    await generateBrief(questionText);
+    window.setTimeout(() => document.getElementById('question-input')?.focus(), 0);
   }
 
   return (
@@ -576,12 +608,28 @@ function App() {
               <form className="mt-9 rounded-[1.7rem] border border-white/80 bg-white/90 p-2 shadow-lift backdrop-blur md:flex md:items-center md:gap-2" onSubmit={event => { event.preventDefault(); generateBrief(question); }}>
                 <div className="flex min-w-0 flex-1 items-center gap-2 px-2">
                   <Search className="h-5 w-5 shrink-0 text-slate-400" />
-                  <Input value={question} onChange={event => setQuestion(event.target.value)} className="border-0 bg-transparent px-1 shadow-none focus:ring-0" placeholder="例如：手机整夜充电会伤电池吗？" aria-label="输入问题" />
+                  <Input id="question-input" value={question} onChange={event => setQuestion(event.target.value)} className="border-0 bg-transparent px-1 shadow-none focus:ring-0" placeholder="例如：手机整夜充电会伤电池吗？" aria-label="输入问题" />
                 </div>
                 <Button type="submit" size="lg" className="mt-2 w-full md:mt-0 md:w-auto" disabled={loading}>
                   {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <FileSearch className="mr-2 h-4 w-4" />}{loading ? stage : '生成简报'}
                 </Button>
               </form>
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={aiSummaryEnabled}
+                  aria-label="AI总结"
+                  className="inline-flex items-center gap-2.5 rounded-full border border-white/90 bg-white/80 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur transition hover:border-indigo-200 hover:text-indigo-700"
+                  onClick={() => setAiSummaryEnabled(enabled => !enabled)}
+                >
+                  <Sparkles className="h-4 w-4 text-indigo-500" />
+                  <span>AI总结</span>
+                  <span className={cn('relative h-6 w-11 rounded-full transition', aiSummaryEnabled ? 'bg-indigo-600' : 'bg-slate-200')} aria-hidden="true">
+                    <span className={cn('absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition', aiSummaryEnabled ? 'left-6' : 'left-1')} />
+                  </span>
+                </button>
+              </div>
 
               {error && (
                 <div className="mt-4 flex max-w-2xl items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900" role="alert">
@@ -668,7 +716,7 @@ function App() {
                             <button
                               type="button"
                               className="group flex min-h-[4.5rem] w-full items-center gap-4 rounded-2xl border border-transparent px-3 py-3 text-left transition hover:border-white/10 hover:bg-white/[.05] focus-visible:border-indigo-400 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60"
-                              onClick={() => void continueWith(item.question)}
+                              onClick={() => prefillQuestion(item.question)}
                               disabled={loading}
                               aria-label={`搜索热榜问题：${item.question}`}
                             >
@@ -721,6 +769,33 @@ function App() {
                   </div>
                 </div>
               </div>
+
+              {aiSummaryEnabled && (
+                <div className="border-b border-indigo-100 bg-[linear-gradient(135deg,#f6f5ff_0%,#eef2ff_58%,#f8fafc_100%)] px-5 py-6 md:px-8" aria-live="polite" data-testid="ai-summary-module">
+                  <div className="flex items-start gap-4">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-200"><Sparkles className="h-5 w-5" /></span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-lg font-semibold text-slate-950">AI总结</h3>
+                        <Badge variant="outline" className="border-indigo-200 bg-white/70 text-indigo-700">基于当前简报来源</Badge>
+                      </div>
+                      {aiSummaryLoading && <p className="mt-3 text-sm leading-7 text-slate-500">正在综合当前帖子与回答摘要…</p>}
+                      {aiSummaryError && <p className="mt-3 text-sm leading-7 text-rose-700">{aiSummaryError}</p>}
+                      {aiSummary && (
+                        <div className="mt-3">
+                          <p className="max-w-5xl text-[15px] leading-7 text-slate-700">{aiSummary.overview}</p>
+                          {aiSummary.takeaways.length > 0 && (
+                            <div className="mt-4 flex flex-wrap gap-2">
+                              {aiSummary.takeaways.map(item => <span key={item} className="rounded-full border border-indigo-100 bg-white/80 px-3 py-1.5 text-xs text-slate-600">{item}</span>)}
+                            </div>
+                          )}
+                          <p className="mt-4 text-xs text-slate-400">综合 {aiSummary.sourceCount} 个来源生成，结论仍需回到原文核对。</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <CardContent className="bg-[#fafbff] p-4 md:p-8">
                 <Tabs value={activeFocus} onValueChange={setActiveFocus}>
@@ -780,12 +855,12 @@ function App() {
               </div>
             </div>
             <div className="mt-4 space-y-3 lg:mt-0">
-              {brief.relatedQuestions.map((item, index) => (
+              {followUpQuestions.map((item, index) => (
                 <button
                   key={item.question}
                   type="button"
                   className="group relative grid min-h-28 w-full overflow-hidden rounded-[1.6rem] border border-slate-200/80 bg-white px-5 py-4 text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-[0_18px_44px_rgba(79,70,229,.13)] sm:grid-cols-[3rem_1fr_auto] sm:items-center sm:gap-4 sm:px-6"
-                  onClick={() => void continueWith(item.question)}
+                  onClick={() => prefillQuestion(item.question)}
                   disabled={loading}
                 >
                   <span className="absolute inset-y-0 left-0 w-1 bg-indigo-500 opacity-0 transition group-hover:opacity-100" />

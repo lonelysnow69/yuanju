@@ -170,6 +170,25 @@ test('POST /api/search returns normalized online sources', async t => {
   assert.equal(response.body.sources[0].textKind, 'SUMMARY');
 });
 
+test('POST /api/summary synthesizes the supplied brief posts', async t => {
+  const { createServer } = require(path.join(ROOT, 'server', 'index.js'));
+  const server = createServer({ zhihuProvider: createZhihuProvider({ env: {} }) });
+  const port = await listen(server);
+  t.after(() => server.close());
+  const response = await requestJson(port, '/api/summary', {
+    method: 'POST',
+    body: {
+      question: '旅行镜头怎么选？',
+      sourceCount: 2,
+      claims: [{ title: '焦段需要结合场景' }, { title: '重量影响步行体验' }]
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.ok, true);
+  assert.equal(response.body.data.sourceCount, 2);
+  assert.deepEqual(response.body.data.takeaways, ['焦段需要结合场景', '重量影响步行体验']);
+});
+
 test('GET /api/brief turns Zhihu search results into a traceable online brief', async t => {
   const { createServer } = require(path.join(ROOT, 'server', 'index.js'));
   const provider = createZhihuProvider({ accessSecret: 'x', fetchImpl: async () => ({ ok: true, status: 200, json: async () => FIXTURE_FULL }) });

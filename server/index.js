@@ -96,6 +96,25 @@ function compactText(value, maxLength = 180) {
   return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
 }
 
+function buildAiSummary(input = {}) {
+  const question = compactText(input.question, 80);
+  const claims = Array.isArray(input.claims) ? input.claims : [];
+  const takeaways = claims
+    .map(claim => compactText(claim?.title, 54).replace(/[。！？!?；;]+$/u, ''))
+    .filter((value, index, values) => value && values.indexOf(value) === index)
+    .slice(0, 3);
+  const joined = takeaways.slice(0, 2).join('；');
+  const sourceCount = Math.max(0, Number(input.sourceCount) || 0);
+  return {
+    overview: joined
+      ? `综合当前可核对资料，关于“${question}”，现有来源主要指出：${joined}。这些结论仍受使用场景、样本范围和来源语境影响，做决定前应回到原文继续核对。`
+      : `当前资料暂不足以形成稳定结论。建议先核对来源范围、适用条件与原文语境，再据此判断“${question}”。`,
+    takeaways,
+    sourceCount,
+    mode: 'SOURCE_SYNTHESIS'
+  };
+}
+
 function stableId(value) {
   return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 16);
 }
@@ -257,6 +276,18 @@ function createServer(options = {}) {
     }
     if (url.pathname === '/api/search') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
 
+    if (url.pathname === '/api/summary' && req.method === 'POST') {
+      readJsonBody(req)
+        .then(body => {
+          const question = String(body?.question ?? '').trim();
+          if (!question) return sendJson(res, 400, { ok: false, code: 'QUESTION_REQUIRED', message: '缺少需要总结的问题。' });
+          return sendJson(res, 200, { ok: true, data: buildAiSummary(body) });
+        })
+        .catch(error => sendJson(res, error.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, code: error.message }));
+      return;
+    }
+    if (url.pathname === '/api/summary') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
+
     if (url.pathname === '/api/cases/lens-selection') return sendJson(res, 200, readCase());
     if (url.pathname.startsWith('/api/cases/')) {
       const caseData = readCase(url.pathname.slice('/api/cases/'.length));
@@ -298,4 +329,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildBrief, buildOnlineBrief, createServer, exploreStore, generateBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };
+module.exports = { buildAiSummary, buildBrief, buildOnlineBrief, createServer, exploreStore, generateBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };

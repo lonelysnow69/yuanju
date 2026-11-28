@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
+const { buildAiSummary, buildBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
 const { createExploreStore } = require('../server/explore');
 
 test('fixed case returns a preset brief', () => {
@@ -40,6 +40,24 @@ test('unknown question never pretends to be generated', () => {
   assert.equal(result.mode, 'ONLINE');
   assert.equal(result.code, 'ONLINE_NOT_CONFIGURED');
   assert.ok(result.fallback);
+});
+
+test('AI summary is synthesized only from the supplied brief claims', () => {
+  const result = buildAiSummary({
+    question: '旅行只带一支镜头怎么选？',
+    sourceCount: 2,
+    claims: [
+      { title: '24–200 mm 覆盖大部分旅行场景' },
+      { title: '长焦镜头的重量会影响步行体验' },
+      { title: '24–200 mm 覆盖大部分旅行场景' }
+    ]
+  });
+  assert.equal(result.mode, 'SOURCE_SYNTHESIS');
+  assert.equal(result.sourceCount, 2);
+  assert.equal(result.takeaways.length, 2);
+  assert.ok(result.takeaways.every(item => !/[。！？!?；;]$/.test(item)));
+  assert.match(result.overview, /24–200 mm/);
+  assert.match(result.overview, /回到原文/);
 });
 
 test('LAN address discovery only returns IPv4 address strings', () => {

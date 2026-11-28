@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { bundledCases } from './lib/caseData';
@@ -238,16 +238,13 @@ describe('App', () => {
     expect(initialKeywordNodes).toHaveLength(6);
     expect(initialKeywordNodes.find(node => node.getAttribute('data-keyword-depth') === '0')).toHaveClass('keyword-node-root');
     const initialRelatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
-    expect(within(initialRelatedPanel).getAllByRole('link')).toHaveLength(5);
-    fireEvent.click(within(initialRelatedPanel).getByRole('button', { name: '探索更多' }));
-    expect(within(initialRelatedPanel).getAllByRole('link').length).toBeGreaterThan(5);
-    expect(within(initialRelatedPanel).getByText('到底线了')).toBeInTheDocument();
+    expect(within(initialRelatedPanel).getAllByRole('link').length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByRole('textbox', { name: '输入根关键词' }), { target: { value: '咖啡' } });
     fireEvent.click(screen.getByRole('button', { name: '新建探索树' }));
     expect(screen.getByRole('textbox', { name: '探索树名称' })).toHaveValue('咖啡');
     expect(within(canvas).getAllByTestId('keyword-node')).toHaveLength(6);
-    expect(within(screen.getByRole('complementary', { name: '关键词关联内容' })).getAllByRole('link')).toHaveLength(5);
+    expect(within(screen.getByRole('complementary', { name: '关键词关联内容' })).getAllByRole('link').length).toBeGreaterThan(0);
 
     const caffeineNode = within(canvas).getByRole('button', { name: /咖啡因/ });
     fireEvent.mouseEnter(caffeineNode);
@@ -269,6 +266,46 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '显示探索树侧边栏' }));
     fireEvent.click(screen.getByRole('button', { name: '删除探索树：咖啡知识图谱' }));
     expect(screen.queryByText('咖啡知识图谱')).not.toBeInTheDocument();
+  });
+
+  it('searches Zhihu with every keyword from the selected node path', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const onlineSources = Array.from({ length: 10 }, (_, index) => ({
+      contentId: `path-${index}`,
+      title: `旅行镜头路径结果 ${index + 1}`,
+      url: `https://www.zhihu.com/question/path-${index}`,
+      authorName: `知乎作者 ${index + 1}`,
+      contentType: '回答',
+      rankingScore: 100 - index
+    }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      if (String(input) === '/api/search') {
+        return { ok: true, json: async () => ({ ok: true, sources: onlineSources }) };
+      }
+      return { ok: true, json: async () => bundledCases };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '关键词探索' }));
+    const canvas = screen.getByTestId('keyword-tree-canvas');
+    fireEvent.mouseEnter(within(canvas).getByRole('button', { name: /旅行镜头/ }));
+
+    await waitFor(() => {
+      const pathRequest = fetchMock.mock.calls.find(([input, init]) => {
+        if (String(input) !== '/api/search') return false;
+        return JSON.parse(String(init?.body || '{}')).query === '旅行摄影 旅行镜头';
+      });
+      expect(pathRequest).toBeTruthy();
+      expect(JSON.parse(String(pathRequest?.[1]?.body))).toMatchObject({ query: '旅行摄影 旅行镜头', count: 10 });
+    });
+
+    const relatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
+    expect(await within(relatedPanel).findByText('知乎结果 · 旅行摄影 旅行镜头')).toBeInTheDocument();
+    expect(within(relatedPanel).getAllByRole('link')).toHaveLength(5);
+    fireEvent.click(within(relatedPanel).getByRole('button', { name: '探索更多' }));
+    expect(within(relatedPanel).getAllByRole('link')).toHaveLength(10);
+    expect(within(relatedPanel).getByText('到底线了')).toBeInTheDocument();
   });
 
   it('keeps multiple predicted branches and toggles each subtree independently', () => {

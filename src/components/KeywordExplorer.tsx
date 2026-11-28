@@ -22,6 +22,8 @@ import {
   deleteSubtree,
   findNodePath,
   keywordLevelFontSizes,
+  keywordPathQuery,
+  keywordPostsFromZhihuSources,
   loadKeywordTrees,
   relatedPostsForPath,
   renameKeywordTree,
@@ -108,13 +110,17 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const [customKeyword, setCustomKeyword] = useState('');
   const [treeName, setTreeName] = useState(() => trees[0]?.name || '');
   const [visiblePostCount, setVisiblePostCount] = useState(5);
+  const [onlinePosts, setOnlinePosts] = useState<ReturnType<typeof keywordPostsFromZhihuSources> | null>(null);
+  const [postsLoading, setPostsLoading] = useState(false);
   const treeCanvasRef = useRef<HTMLDivElement>(null);
   const [treeCanvasWidth, setTreeCanvasWidth] = useState(() => Math.max(320, Math.min(920, window.innerWidth - 48)));
 
   const activeTree = trees.find(tree => tree.id === activeTreeId) ?? trees[0];
   const activePath = useMemo(() => activeTree ? (findNodePath(activeTree.root, activeNodeId) ?? [activeTree.root]) : [], [activeNodeId, activeTree]);
   const activeNode = activePath.at(-1);
-  const posts = useMemo(() => relatedPostsForPath(activePath, cases), [activePath, cases]);
+  const fallbackPosts = useMemo(() => relatedPostsForPath(activePath, cases), [activePath, cases]);
+  const pathQuery = useMemo(() => keywordPathQuery(activePath), [activePath]);
+  const posts = onlinePosts ?? fallbackPosts;
   const visiblePosts = posts.slice(0, visiblePostCount);
   const hasMorePosts = visiblePostCount < posts.length;
   const levelFontSizes = useMemo(() => activeTree ? keywordLevelFontSizes(activeTree.root, treeCanvasWidth) : [], [activeTree, treeCanvasWidth]);
@@ -122,6 +128,43 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   useEffect(() => saveKeywordTrees(trees), [trees]);
 
   useEffect(() => setVisiblePostCount(5), [activeNodeId, activeTreeId]);
+
+  useEffect(() => {
+    if (!pathQuery) {
+      setOnlinePosts(null);
+      setPostsLoading(false);
+      return;
+    }
+
+    setOnlinePosts(null);
+    setPostsLoading(true);
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: pathQuery, count: 10 }),
+          signal: controller.signal
+        });
+        const payload = await response.json();
+        if (!response.ok || payload?.ok !== true || !Array.isArray(payload.sources)) {
+          setOnlinePosts(null);
+          return;
+        }
+        setOnlinePosts(keywordPostsFromZhihuSources(payload.sources));
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError')) setOnlinePosts(null);
+      } finally {
+        if (!controller.signal.aborted) setPostsLoading(false);
+      }
+    }, 160);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pathQuery]);
 
   useEffect(() => {
     const canvas = treeCanvasRef.current;
@@ -275,8 +318,8 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
                   </form>
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col p-5">
-                  <div className="flex items-center justify-between gap-3"><strong className="text-sm">关联热门内容</strong><Badge className="border-white/10 bg-white/10 text-white/55">路径联合匹配</Badge></div>
-                  <p className="mt-2 text-xs leading-5 text-white/40">当前使用案例资料模拟；接入知乎后按实时热度更新。</p>
+                  <div className="flex items-center justify-between gap-3"><strong className="text-sm">关联热门内容</strong><Badge className="border-white/10 bg-white/10 text-white/55">完整路径匹配</Badge></div>
+                  <p className="mt-2 text-xs leading-5 text-white/40" aria-live="polite">{postsLoading ? `正在检索：${pathQuery}` : onlinePosts ? `知乎结果 · ${pathQuery}` : `案例匹配 · ${pathQuery}`}</p>
                   <div className="keyword-post-scroll mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain pr-1" aria-label="关联热门帖子" data-testid="related-post-list">
                     {visiblePosts.map((post, index) => (
                       <a key={post.url} href={post.url} target="_blank" rel="noreferrer" className="group block rounded-2xl border border-white/10 bg-white/[.055] p-4 transition hover:border-indigo-400/60 hover:bg-white/[.09]">

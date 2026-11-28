@@ -27,6 +27,16 @@ export type KeywordPost = {
   score: number;
 };
 
+export type ZhihuKeywordSource = {
+  contentId?: string;
+  title?: string;
+  url?: string;
+  authorName?: string;
+  contentType?: string;
+  headline?: string;
+  rankingScore?: number | null;
+};
+
 const recommendationMap: Record<string, string[]> = {
   '旅行摄影': ['旅行镜头', '城市漫步', '徒步负重', '风光构图', '轻量器材'],
   '旅行镜头': ['焦段覆盖', '镜头重量', '画质取舍', '单镜方案', '远摄需求'],
@@ -47,6 +57,14 @@ function createId(prefix: string) {
 
 function normalized(value: string) {
   return value.trim().replace(/\s+/g, '').toLowerCase();
+}
+
+function keywordFragments(value: string) {
+  const term = normalized(value);
+  if (term.length <= 2) return [term];
+  const fragments = [term];
+  for (let index = 0; index < term.length - 1; index += 1) fragments.push(term.slice(index, index + 2));
+  return Array.from(new Set(fragments));
 }
 
 export function recommendKeywords(keyword: string) {
@@ -168,8 +186,33 @@ export function saveKeywordTrees(trees: KeywordTree[]) {
   window.localStorage.setItem(KEYWORD_TREES_KEY, JSON.stringify(trees));
 }
 
+export function keywordPathQuery(path: KeywordNode[]) {
+  const labels = path.map(node => node.label.trim()).filter(Boolean);
+  return Array.from(new Set(labels.map(label => normalized(label))))
+    .map(fingerprint => labels.find(label => normalized(label) === fingerprint) || '')
+    .filter(Boolean)
+    .join(' ');
+}
+
+export function keywordPostsFromZhihuSources(sources: ZhihuKeywordSource[]): KeywordPost[] {
+  return sources.flatMap((source, index) => {
+    const title = source.title?.trim();
+    const url = source.url?.trim();
+    if (!title || !url) return [];
+    return [{
+      id: source.contentId || `zhihu-keyword-${index}`,
+      title,
+      url,
+      author: source.authorName?.trim() || '知乎用户',
+      provider: '知乎',
+      caseTitle: source.contentType?.trim() || source.headline?.trim() || '路径检索',
+      score: Number.isFinite(source.rankingScore) ? Number(source.rankingScore) : 0
+    }];
+  });
+}
+
 export function relatedPostsForPath(path: KeywordNode[], cases: PresetBrief[]): KeywordPost[] {
-  const terms = path.map(node => normalized(node.label)).filter(Boolean);
+  const terms = path.map(node => keywordFragments(node.label)).filter(fragments => fragments.length > 0);
   const posts = cases.flatMap(caseItem => caseItem.sources.map(source => {
     const searchable = normalized([
       source.title,
@@ -179,7 +222,12 @@ export function relatedPostsForPath(path: KeywordNode[], cases: PresetBrief[]): 
       caseItem.category,
       ...caseItem.claims.map(claim => claim.title)
     ].join(' '));
-    const score = terms.reduce((total, term, index) => total + (searchable.includes(term) ? 10 + index * 3 : 0), 0);
+    const score = terms.reduce((total, fragments, index) => {
+      const [fullTerm, ...partialTerms] = fragments;
+      if (searchable.includes(fullTerm)) return total + 10 + index * 3;
+      const partialMatches = partialTerms.filter(term => searchable.includes(term)).length;
+      return total + partialMatches * (3 + index);
+    }, 0);
     return {
       id: source.id,
       title: source.title,
@@ -193,5 +241,6 @@ export function relatedPostsForPath(path: KeywordNode[], cases: PresetBrief[]): 
 
   const deduped = Array.from(new Map(posts.map(post => [post.url, post])).values());
   return deduped
+    .filter(post => post.score > 0)
     .sort((left, right) => right.score - left.score || Number(right.provider === '知乎') - Number(left.provider === '知乎'));
 }

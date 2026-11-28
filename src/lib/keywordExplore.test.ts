@@ -8,6 +8,8 @@ import {
   deleteSubtree,
   findNodePath,
   keywordLevelFontSizes,
+  keywordPathQuery,
+  keywordPostsFromZhihuSources,
   loadKeywordTrees,
   relatedPostsForPath,
   saveKeywordTrees,
@@ -31,7 +33,7 @@ describe('keyword exploration trees', () => {
     expect(path?.at(-1)?.children.some(node => node.label === '雨天拍摄')).toBe(true);
   });
 
-  it('persists trees and ranks posts using the full ancestor path', () => {
+  it('persists trees and finds posts using the full ancestor path', () => {
     const tree = createKeywordTree('旅行摄影');
     saveKeywordTrees([tree]);
     expect(loadKeywordTrees()[0].name).toBe('旅行摄影');
@@ -39,10 +41,26 @@ describe('keyword exploration trees', () => {
 
     const path = findNodePath(tree.root, tree.root.children[0].id) || [];
     const posts = relatedPostsForPath(path, bundledCases);
-    const uniqueSourceCount = new Set(bundledCases.flatMap(item => item.sources.map(source => source.url))).size;
-    expect(posts).toHaveLength(uniqueSourceCount);
-    expect(posts.length).toBeGreaterThan(5);
+    expect(keywordPathQuery(path)).toBe('旅行摄影 旅行镜头');
+    expect(posts.length).toBeGreaterThan(0);
+    expect(posts.every(post => post.score > 0)).toBe(true);
     expect(posts[0].url).toMatch(/^https:\/\//);
+  });
+
+  it('maps valid Zhihu path-search results and drops malformed sources', () => {
+    const posts = keywordPostsFromZhihuSources([
+      { contentId: '42', title: '旅行镜头怎么选', url: 'https://www.zhihu.com/question/42', authorName: '答主甲', contentType: '回答', rankingScore: 98 },
+      { contentId: 'invalid', title: '', url: 'https://www.zhihu.com/question/invalid' }
+    ]);
+
+    expect(posts).toEqual([expect.objectContaining({
+      id: '42',
+      title: '旅行镜头怎么选',
+      author: '答主甲',
+      provider: '知乎',
+      caseTitle: '回答',
+      score: 98
+    })]);
   });
 
   it('keeps sibling branches while independently hiding and showing subtrees', () => {

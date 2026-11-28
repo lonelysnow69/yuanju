@@ -269,7 +269,7 @@ describe('App', () => {
     const treeStage = within(canvas).getByTestId('keyword-tree-fit-stage');
     expect(treeViewport).toHaveClass('overflow-hidden');
     expect(treeStage).toHaveAttribute('data-tree-scale', '1.000');
-    fireEvent.wheel(treeViewport, { ctrlKey: true, deltaY: -120, clientX: 160, clientY: 120 });
+    fireEvent.wheel(treeViewport, { deltaY: -120, clientX: 160, clientY: 120 });
     expect(Number(treeStage.getAttribute('data-tree-zoom'))).toBeGreaterThan(1);
     fireEvent.click(within(canvas).getByRole('button', { name: '重置树缩放' }));
     expect(treeStage).toHaveAttribute('data-tree-zoom', '1.000');

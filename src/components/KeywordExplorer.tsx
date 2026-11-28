@@ -1,4 +1,4 @@
-import { CSSProperties, FormEvent, WheelEvent as ReactWheelEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BrainCircuit,
   Check,
@@ -239,20 +239,24 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
     };
   }, [activeTree, hideUnusedNodes, revealedUnusedParents, sidebarOpen, levelFontSizes]);
 
-  function zoomTree(event: ReactWheelEvent<HTMLDivElement>) {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
+  useEffect(() => {
     const viewport = treeViewportRef.current;
     if (!viewport) return;
-    const bounds = viewport.getBoundingClientRect();
-    const pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-    const factor = Math.exp(-event.deltaY * .0025);
-    const nextZoom = Math.min(4, Math.max(.5, treeZoom * factor));
-    const currentScale = treeScale * treeZoom;
-    const nextScale = treeScale * nextZoom;
-    setTreeOffset(current => zoomKeywordTreeAtPoint(current, currentScale, nextScale, pointer));
-    setTreeZoom(nextZoom);
-  }
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const bounds = viewport.getBoundingClientRect();
+      const pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+      const factor = Math.exp(-event.deltaY * .0025);
+      const nextZoom = Math.min(4, Math.max(.5, treeZoom * factor));
+      const currentScale = treeScale * treeZoom;
+      const nextScale = treeScale * nextZoom;
+      setTreeOffset(current => zoomKeywordTreeAtPoint(current, currentScale, nextScale, pointer));
+      setTreeZoom(nextZoom);
+    };
+    viewport.addEventListener('wheel', handleWheel, { passive: false });
+    return () => viewport.removeEventListener('wheel', handleWheel);
+  }, [treeScale, treeZoom]);
 
   function resetTreeZoom() {
     const viewport = treeViewportRef.current;
@@ -426,10 +430,10 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
                     {hideUnusedNodes ? '显示全部节点' : '隐藏未用节点'}
                   </Button>
                 </div>
-                <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-4 z-50 rounded-xl border border-slate-200/80 bg-white/90 text-xs shadow-sm backdrop-blur sm:right-6 sm:top-6" onClick={resetTreeZoom} aria-label="重置树缩放" title="Ctrl/⌘ + 滚轮缩放">
+                <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-4 z-50 rounded-xl border border-slate-200/80 bg-white/90 text-xs shadow-sm backdrop-blur sm:right-6 sm:top-6" onClick={resetTreeZoom} aria-label="重置树缩放" title="在画布内滚动鼠标滚轮缩放">
                   {Math.round(treeZoom * 100)}%
                 </Button>
-                <div ref={treeViewportRef} className="absolute inset-x-4 bottom-4 top-[4.75rem] overflow-hidden sm:inset-x-6 sm:bottom-6 sm:top-[5.25rem]" data-testid="keyword-tree-viewport" onWheel={zoomTree} tabIndex={0} aria-label="关键词树画布，按住 Ctrl 或 Command 并滚动鼠标滚轮缩放">
+                <div ref={treeViewportRef} className="absolute inset-x-4 bottom-4 top-[4.75rem] touch-none overflow-hidden overscroll-none sm:inset-x-6 sm:bottom-6 sm:top-[5.25rem]" data-testid="keyword-tree-viewport" tabIndex={0} aria-label="关键词树画布，在画布内滚动鼠标滚轮缩放">
                   <div ref={treeContentRef} className={cn('keyword-tree keyword-tree-fit-stage', hideUnusedNodes && 'keyword-tree-filtered')} style={{ '--keyword-tree-scale': treeScale * treeZoom, '--keyword-tree-x': `${treeOffset.x}px`, '--keyword-tree-y': `${treeOffset.y}px` } as CSSProperties} data-testid="keyword-tree-fit-stage" data-tree-scale={(treeScale * treeZoom).toFixed(3)} data-tree-zoom={treeZoom.toFixed(3)}>
                     <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} visitedNodeIds={visitedNodeIds} hideUnusedNodes={hideUnusedNodes} revealedUnusedParents={revealedUnusedParents} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onVisit={visitNode} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} onRevealUnusedChildren={revealUnusedChildren} onHideChildren={hideChildren} /></ul>
                   </div>

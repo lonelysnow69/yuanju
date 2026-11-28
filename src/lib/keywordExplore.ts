@@ -161,6 +161,11 @@ export function keywordLevelFontSizes(root: KeywordNode, availableWidth: number)
   return sizes;
 }
 
+export function keywordTreeFitScale(contentWidth: number, contentHeight: number, frameWidth: number, frameHeight: number) {
+  if (contentWidth <= 0 || contentHeight <= 0 || frameWidth <= 0 || frameHeight <= 0) return 1;
+  return Math.min(1, Math.round(Math.min(frameWidth / contentWidth, frameHeight / contentHeight) * 1000) / 1000);
+}
+
 export function renameKeywordTree(tree: KeywordTree, name: string, now = new Date().toISOString()) {
   const clean = name.trim();
   return clean ? { ...tree, name: clean, updatedAt: now } : tree;

@@ -1,4 +1,4 @@
-import { CSSProperties, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BrainCircuit,
   Check,
@@ -27,6 +27,7 @@ import {
   keywordLevelFontSizes,
   keywordPathQuery,
   keywordPostsFromZhihuSources,
+  keywordTreeFitScale,
   loadVisitedKeywordNodeIds,
   loadKeywordTrees,
   relatedPostsForPath,
@@ -136,7 +137,10 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const [onlinePosts, setOnlinePosts] = useState<ReturnType<typeof keywordPostsFromZhihuSources> | null>(null);
   const [postsLoading, setPostsLoading] = useState(false);
   const treeCanvasRef = useRef<HTMLDivElement>(null);
+  const treeViewportRef = useRef<HTMLDivElement>(null);
+  const treeContentRef = useRef<HTMLDivElement>(null);
   const [treeCanvasWidth, setTreeCanvasWidth] = useState(() => Math.max(320, Math.min(920, window.innerWidth - 48)));
+  const [treeScale, setTreeScale] = useState(1);
 
   const activeTree = trees.find(tree => tree.id === activeTreeId) ?? trees[0];
   const activePath = useMemo(() => activeTree ? (findNodePath(activeTree.root, activeNodeId) ?? [activeTree.root]) : [], [activeNodeId, activeTree]);
@@ -203,6 +207,32 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [sidebarOpen]);
+
+  useLayoutEffect(() => {
+    const viewport = treeViewportRef.current;
+    const content = treeContentRef.current;
+    if (!viewport || !content) return;
+
+    const updateScale = () => {
+      const next = keywordTreeFitScale(content.scrollWidth, content.scrollHeight, viewport.clientWidth, viewport.clientHeight);
+      setTreeScale(current => Math.abs(current - next) < .001 ? current : next);
+    };
+    const frame = window.requestAnimationFrame(updateScale);
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateScale);
+      return () => {
+        window.cancelAnimationFrame(frame);
+        window.removeEventListener('resize', updateScale);
+      };
+    }
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(viewport);
+    observer.observe(content);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [activeTree, hideUnusedNodes, revealedUnusedParents, sidebarOpen, levelFontSizes]);
 
   useEffect(() => {
     if (!activeTree) {
@@ -359,14 +389,18 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
 
           <main className="min-w-0 overflow-hidden rounded-[2rem] border border-white bg-white/80 shadow-[0_24px_70px_rgba(30,41,59,.08)] backdrop-blur">
             {activeTree ? (
-              <div ref={treeCanvasRef} className={cn('keyword-tree min-h-[34rem] overflow-auto px-4 pb-10 pt-4 sm:px-6', hideUnusedNodes && 'keyword-tree-filtered')} data-testid="keyword-tree-canvas">
-                <div className="sticky left-0 top-0 z-50 mb-3 flex w-fit rounded-xl border border-slate-200/80 bg-white/90 p-1 shadow-sm backdrop-blur">
+              <div ref={treeCanvasRef} className="relative h-[min(48rem,calc(100svh-8rem))] min-h-[34rem] overflow-hidden p-4 sm:p-6" data-testid="keyword-tree-canvas">
+                <div className="absolute left-4 top-4 z-50 flex w-fit rounded-xl border border-slate-200/80 bg-white/90 p-1 shadow-sm backdrop-blur sm:left-6 sm:top-6">
                   <Button type="button" variant={hideUnusedNodes ? 'default' : 'ghost'} size="sm" aria-pressed={hideUnusedNodes} onClick={toggleUnusedNodes} data-testid="unused-node-toggle">
                     {hideUnusedNodes ? <Eye className="mr-2 h-4 w-4" /> : <EyeOff className="mr-2 h-4 w-4" />}
                     {hideUnusedNodes ? '显示全部节点' : '隐藏未用节点'}
                   </Button>
                 </div>
-                <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} visitedNodeIds={visitedNodeIds} hideUnusedNodes={hideUnusedNodes} revealedUnusedParents={revealedUnusedParents} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onVisit={visitNode} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} onRevealUnusedChildren={revealUnusedChildren} onHideChildren={hideChildren} /></ul>
+                <div ref={treeViewportRef} className="absolute inset-x-4 bottom-4 top-[4.75rem] flex items-start justify-center overflow-hidden sm:inset-x-6 sm:bottom-6 sm:top-[5.25rem]" data-testid="keyword-tree-viewport">
+                  <div ref={treeContentRef} className={cn('keyword-tree keyword-tree-fit-stage', hideUnusedNodes && 'keyword-tree-filtered')} style={{ '--keyword-tree-scale': treeScale } as CSSProperties} data-testid="keyword-tree-fit-stage" data-tree-scale={treeScale.toFixed(3)}>
+                    <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} visitedNodeIds={visitedNodeIds} hideUnusedNodes={hideUnusedNodes} revealedUnusedParents={revealedUnusedParents} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onVisit={visitNode} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} onRevealUnusedChildren={revealUnusedChildren} onHideChildren={hideChildren} /></ul>
+                  </div>
+                </div>
               </div>
             ) : (
               <div className="grid min-h-[34rem] place-items-center p-8 text-center"><div><GitBranch className="mx-auto h-8 w-8 text-slate-300" /><strong className="mt-4 block text-lg">还没有探索树</strong><p className="mt-2 text-sm text-slate-500">从上方输入一个关键词开始。</p></div></div>

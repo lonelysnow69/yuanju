@@ -11,6 +11,7 @@ import {
   keywordLevelFontSizes,
   keywordPathQuery,
   keywordPostsFromZhihuSources,
+  keywordTreeFitScale,
   loadKeywordTrees,
   loadVisitedKeywordNodeIds,
   relatedPostsForPath,
@@ -124,5 +125,11 @@ describe('keyword exploration trees', () => {
     expect(crowded[2]).toBeLessThan(crowded[1]);
     expect(roomy[2]).toBeGreaterThan(crowded[2]);
     expect(roomy[0]).toBe(crowded[0]);
+  });
+
+  it('fits the entire rendered tree inside its viewport without enlarging it', () => {
+    expect(keywordTreeFitScale(1600, 1200, 800, 600)).toBe(.5);
+    expect(keywordTreeFitScale(600, 400, 900, 700)).toBe(1);
+    expect(keywordTreeFitScale(1000, 400, 750, 500)).toBe(.75);
   });
 });

@@ -58,6 +58,17 @@
 
 .keyword-tree > ul { padding-top: 0; }
 
+.keyword-tree-fit-stage {
+  width: max-content;
+  transform: scale(var(--keyword-tree-scale, 1));
+  transform-origin: top center;
+  transition: transform .28s cubic-bezier(.2, .75, .25, 1);
+}
+
+.keyword-tree-fit-stage > ul {
+  min-width: max-content;
+}
+
 .keyword-tree li {
   position: relative;
   padding: 1.75rem .12rem 0;

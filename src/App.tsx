@@ -383,6 +383,8 @@ function App() {
   const selectedExploreBoard = exploreData.boards.find(board => board.id === activeExploreBoard) ?? exploreData.boards[0];
   const exploreSplitAt = Math.ceil(selectedExploreBoard.items.length / 2);
   const exploreColumns = [selectedExploreBoard.items.slice(0, exploreSplitAt), selectedExploreBoard.items.slice(exploreSplitAt)].filter(column => column.length);
+  const exploreTopicBoards = exploreData.boards.filter(board => board.id !== 'all');
+  const exploreTopicMax = Math.max(1, ...exploreTopicBoards.map(board => board.items.length));
 
   function navigateTo(nextPage: AppPage) {
     if (window.location.protocol !== 'file:' && window.location.pathname !== pagePaths[nextPage]) {
@@ -594,6 +596,38 @@ function App() {
               <div className="lg:sticky lg:top-28">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-500 text-white shadow-lg shadow-indigo-950/30"><Compass className="h-5 w-5" /></span>
                 <h1 className="mt-6 max-w-md text-3xl font-semibold tracking-[-.045em] sm:text-5xl">大家最近都在寻找什么？</h1>
+                <div className="mt-9 grid max-w-md grid-cols-2 gap-3" aria-label="探索榜单概览">
+                  <div className="rounded-2xl border border-white/10 bg-white/[.045] px-4 py-4">
+                    <strong className="block text-2xl tabular-nums">{exploreData.boards[0]?.items.length ?? 0}</strong>
+                    <span className="mt-1 block text-xs text-white/40">热榜问题</span>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[.045] px-4 py-4">
+                    <strong className="block text-2xl tabular-nums">{exploreTopicBoards.length}</strong>
+                    <span className="mt-1 block text-xs text-white/40">主题方向</span>
+                  </div>
+                </div>
+                <div className="mt-3 max-w-md rounded-[1.75rem] border border-white/10 bg-white/[.045] p-5 shadow-[0_24px_60px_rgba(0,0,0,.12)]" role="region" aria-label="探索主题分布" data-testid="explore-topic-distribution">
+                  <div className="flex items-center justify-between gap-3">
+                    <strong className="text-sm text-white/85">主题分布</strong>
+                    <span className="text-xs text-white/30">点击切换榜单</span>
+                  </div>
+                  <div className="mt-5 space-y-4">
+                    {exploreTopicBoards.map(board => {
+                      const selected = board.id === selectedExploreBoard.id;
+                      return (
+                        <button key={board.id} type="button" className="group block w-full text-left" onClick={() => setActiveExploreBoard(board.id)} aria-label={`查看${board.label}热榜`}>
+                          <span className="flex items-center justify-between gap-3 text-xs">
+                            <span className={cn('font-medium transition', selected ? 'text-indigo-300' : 'text-white/55 group-hover:text-white/80')}>{board.label}</span>
+                            <span className="tabular-nums text-white/30">{board.items.length}</span>
+                          </span>
+                          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-white/[.06]">
+                            <span className={cn('block h-full rounded-full transition-all duration-300', selected ? 'bg-indigo-400' : 'bg-white/20 group-hover:bg-white/35')} style={{ width: `${Math.max(12, board.items.length / exploreTopicMax * 100)}%` }} />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               <div className="min-w-0">

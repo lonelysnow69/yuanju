@@ -107,11 +107,56 @@ function buildAiSummary(input = {}) {
   const sourceCount = Math.max(0, Number(input.sourceCount) || 0);
   return {
     overview: joined
-      ? `综合当前可核对资料，关于“${question}”，现有来源主要指出：${joined}。这些结论仍受使用场景、样本范围和来源语境影响，做决定前应回到原文继续核对。`
-      : `当前资料暂不足以形成稳定结论。建议先核对来源范围、适用条件与原文语境，再据此判断“${question}”。`,
+      ? `${joined}。这些结论会随使用场景、样本范围和来源语境变化。`
+      : `当前资料不足以对“${question}”形成稳定结论。`,
     takeaways,
     sourceCount,
     mode: 'SOURCE_SYNTHESIS'
+  };
+}
+
+function matchUnits(value) {
+  const text = String(value || '').replace(/[？?。！!，“”'"、：:；;（）()\s]/g, '');
+  const ignored = new Set(['这个', '那个', '什么', '怎么', '为什么', '是否', '可以', '结论', '依据', '真的', '哪些']);
+  const units = [];
+  for (let index = 0; index < text.length - 1; index += 1) {
+    const unit = text.slice(index, index + 2);
+    if (!ignored.has(unit)) units.push(unit);
+  }
+  return Array.from(new Set(units));
+}
+
+function buildAiChatReply(input = {}) {
+  const question = compactText(input.question, 100);
+  const claims = Array.isArray(input.claims) ? input.claims : [];
+  const history = Array.isArray(input.history) ? input.history : [];
+  const units = matchUnits(question);
+  const contextDependent = /^(这个|那|为什么|有什么|依据|来源|靠谱吗|可信吗|适合我吗)/u.test(question) || units.length < 2;
+  const candidates = claims
+    .filter(claim => claim?.source?.provider === '知乎')
+    .map(claim => {
+      const searchable = `${claim.title || ''}${claim.context || ''}`;
+      const score = units.reduce((total, unit) => total + (searchable.includes(unit) ? 1 : 0), 0);
+      return { ...claim, score };
+    })
+    .filter(claim => contextDependent || claim.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2);
+  if (!candidates.length) {
+    return {
+      answer: `当前资料不足以可靠回答“${question}”，需要补充更具体的对象、场景或限制条件。`,
+      evidence: [],
+      hasArticleEvidence: false,
+      memoryUsed: history.length
+    };
+  }
+  const evidence = candidates.map(claim => claim.source)
+    .filter((source, index, values) => values.findIndex(candidate => candidate.id === source.id) === index);
+  return {
+    answer: `${candidates.map(claim => compactText(claim.title, 90).replace(/[。！？!?；;]+$/u, '')).join('；')}。`,
+    evidence,
+    hasArticleEvidence: true,
+    memoryUsed: history.length
   };
 }
 
@@ -288,6 +333,18 @@ function createServer(options = {}) {
     }
     if (url.pathname === '/api/summary') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
 
+    if (url.pathname === '/api/chat' && req.method === 'POST') {
+      readJsonBody(req)
+        .then(body => {
+          const question = String(body?.question ?? '').trim();
+          if (!question) return sendJson(res, 400, { ok: false, code: 'QUESTION_REQUIRED', message: '请输入想继续追问的问题。' });
+          return sendJson(res, 200, { ok: true, data: buildAiChatReply(body) });
+        })
+        .catch(error => sendJson(res, error.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, code: error.message }));
+      return;
+    }
+    if (url.pathname === '/api/chat') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
+
     if (url.pathname === '/api/cases/lens-selection') return sendJson(res, 200, readCase());
     if (url.pathname.startsWith('/api/cases/')) {
       const caseData = readCase(url.pathname.slice('/api/cases/'.length));
@@ -329,4 +386,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildAiSummary, buildBrief, buildOnlineBrief, createServer, exploreStore, generateBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };
+module.exports = { buildAiChatReply, buildAiSummary, buildBrief, buildOnlineBrief, createServer, exploreStore, generateBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };

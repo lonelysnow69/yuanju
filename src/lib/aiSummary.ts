@@ -20,8 +20,8 @@ export function buildLocalAiSummary(brief: PresetBrief): AiSummary {
   const joined = takeaways.slice(0, 2).join('；');
   return {
     overview: joined
-      ? `综合当前可核对资料，关于“${compact(brief.question, 42)}”，现有来源主要指出：${joined}。这些结论仍受使用场景、样本范围和来源语境影响，做决定前应回到原文继续核对。`
-      : `当前资料暂不足以形成稳定结论。建议先核对来源范围、适用条件与原文语境，再据此判断“${compact(brief.question, 42)}”。`,
+      ? `${joined}。这些结论会随使用场景、样本范围和来源语境变化。`
+      : `当前资料不足以对“${compact(brief.question, 42)}”形成稳定结论。`,
     takeaways,
     sourceCount: brief.sourceCount,
     mode: 'SOURCE_SYNTHESIS'

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildAiSummary, buildBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
+const { buildAiChatReply, buildAiSummary, buildBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
 const { createExploreStore } = require('../server/explore');
 
 test('fixed case returns a preset brief', () => {
@@ -57,7 +57,24 @@ test('AI summary is synthesized only from the supplied brief claims', () => {
   assert.equal(result.takeaways.length, 2);
   assert.ok(result.takeaways.every(item => !/[。！？!?；;]$/.test(item)));
   assert.match(result.overview, /24–200 mm/);
-  assert.match(result.overview, /回到原文/);
+  assert.doesNotMatch(result.overview, /综合当前|回到原文|关于“/);
+});
+
+test('AI chat prefers matching Zhihu claims and reports when no article matches', () => {
+  const claims = [{
+    title: '长焦镜头的重量会影响步行体验。',
+    context: '适合旅行徒步场景',
+    source: { id: 'source-1', title: '旅行镜头怎么选', author: '知乎作者', provider: '知乎', url: 'https://www.zhihu.com/question/1' }
+  }];
+  const matched = buildAiChatReply({ question: '镜头重量会影响徒步吗？', history: ['旅行摄影'], claims });
+  assert.equal(matched.hasArticleEvidence, true);
+  assert.equal(matched.evidence.length, 1);
+  assert.match(matched.answer, /重量/);
+  assert.equal(matched.memoryUsed, 1);
+
+  const missing = buildAiChatReply({ question: '租房隔音怎么判断？', history: ['旅行摄影'], claims });
+  assert.equal(missing.hasArticleEvidence, false);
+  assert.equal(missing.evidence.length, 0);
 });
 
 test('LAN address discovery only returns IPv4 address strings', () => {

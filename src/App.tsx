@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { KeywordExplorer } from '@/components/KeywordExplorer';
+import { AiAssistantPanel } from '@/components/AiAssistantPanel';
 import { cn } from '@/lib/utils';
 import {
   BriefClaim,
@@ -323,6 +324,8 @@ function App() {
   const [aiSummary, setAiSummary] = useState<AiSummary | null>(null);
   const [aiSummaryLoading, setAiSummaryLoading] = useState(false);
   const [aiSummaryError, setAiSummaryError] = useState<string | null>(null);
+  const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
+  const [summaryChatRequest, setSummaryChatRequest] = useState<{ id: string; summary: AiSummary; brief: PresetBrief } | null>(null);
 
   useEffect(() => {
     loadPresetBriefs()
@@ -556,6 +559,11 @@ function App() {
     window.setTimeout(() => document.getElementById('question-input')?.focus(), 0);
   }
 
+  function openSummaryInAssistant() {
+    setAiAssistantOpen(true);
+    if (aiSummary) setSummaryChatRequest({ id: `${brief.id}:${Date.now()}`, summary: aiSummary, brief });
+  }
+
   return (
     <div className="min-h-screen overflow-x-hidden">
       {authorUpdates.length > 0 && (
@@ -771,30 +779,25 @@ function App() {
               </div>
 
               {aiSummaryEnabled && (
-                <div className="border-b border-indigo-100 bg-[linear-gradient(135deg,#f6f5ff_0%,#eef2ff_58%,#f8fafc_100%)] px-5 py-6 md:px-8" aria-live="polite" data-testid="ai-summary-module">
+                <button type="button" className="group w-full border-b border-indigo-100 bg-[linear-gradient(135deg,#f6f5ff_0%,#eef2ff_58%,#f8fafc_100%)] px-5 py-6 text-left transition hover:bg-[linear-gradient(135deg,#f0efff_0%,#e8edff_58%,#f4f7fb_100%)] md:px-8" aria-live="polite" data-testid="ai-summary-module" aria-label="在 AI 助手中继续追问总结" onClick={openSummaryInAssistant}>
                   <div className="flex items-start gap-4">
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-200"><Sparkles className="h-5 w-5" /></span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-semibold text-slate-950">AI总结</h3>
-                        <Badge variant="outline" className="border-indigo-200 bg-white/70 text-indigo-700">基于当前简报来源</Badge>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-semibold text-slate-950">AI总结</h3><Badge variant="outline" className="border-indigo-200 bg-white/70 text-indigo-700">基于当前简报来源</Badge></div>
+                        {aiSummary && <span className="rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold text-indigo-600 opacity-70 transition group-hover:opacity-100">点击继续追问</span>}
                       </div>
                       {aiSummaryLoading && <p className="mt-3 text-sm leading-7 text-slate-500">正在综合当前帖子与回答摘要…</p>}
                       {aiSummaryError && <p className="mt-3 text-sm leading-7 text-rose-700">{aiSummaryError}</p>}
                       {aiSummary && (
                         <div className="mt-3">
-                          <p className="max-w-5xl text-[15px] leading-7 text-slate-700">{aiSummary.overview}</p>
-                          {aiSummary.takeaways.length > 0 && (
-                            <div className="mt-4 flex flex-wrap gap-2">
-                              {aiSummary.takeaways.map(item => <span key={item} className="rounded-full border border-indigo-100 bg-white/80 px-3 py-1.5 text-xs text-slate-600">{item}</span>)}
-                            </div>
-                          )}
+                          <p className="max-w-5xl text-base leading-8 text-slate-800">{aiSummary.overview}</p>
                           <p className="mt-4 text-xs text-slate-400">综合 {aiSummary.sourceCount} 个来源生成，结论仍需回到原文核对。</p>
                         </div>
                       )}
                     </div>
                   </div>
-                </div>
+                </button>
               )}
 
               <CardContent className="bg-[#fafbff] p-4 md:p-8">
@@ -881,6 +884,14 @@ function App() {
           <strong className="text-slate-950">前提</strong>
         </div>
       </footer>
+
+      <AiAssistantPanel
+        open={aiAssistantOpen}
+        onOpenChange={setAiAssistantOpen}
+        brief={brief}
+        history={library.history}
+        summaryRequest={summaryChatRequest}
+      />
 
       <Sheet open={profileOpen} onOpenChange={setProfileOpen}>
         <SheetContent className="md:w-[36rem]">

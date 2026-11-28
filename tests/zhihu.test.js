@@ -189,6 +189,25 @@ test('POST /api/summary synthesizes the supplied brief posts', async t => {
   assert.deepEqual(response.body.data.takeaways, ['焦段需要结合场景', '重量影响步行体验']);
 });
 
+test('POST /api/chat returns a direct answer with Zhihu evidence', async t => {
+  const { createServer } = require(path.join(ROOT, 'server', 'index.js'));
+  const server = createServer({ zhihuProvider: createZhihuProvider({ env: {} }) });
+  const port = await listen(server);
+  t.after(() => server.close());
+  const response = await requestJson(port, '/api/chat', {
+    method: 'POST',
+    body: {
+      question: '镜头重量会影响徒步吗？',
+      history: ['旅行摄影'],
+      claims: [{ title: '镜头重量会影响徒步体验', context: '旅行场景', source: { id: 'z1', title: '旅行镜头', author: '答主', provider: '知乎', url: 'https://www.zhihu.com/question/1' } }]
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.data.hasArticleEvidence, true);
+  assert.equal(response.body.data.evidence[0].provider, '知乎');
+  assert.match(response.body.data.answer, /重量/);
+});
+
 test('GET /api/brief turns Zhihu search results into a traceable online brief', async t => {
   const { createServer } = require(path.join(ROOT, 'server', 'index.js'));
   const provider = createZhihuProvider({ accessSecret: 'x', fetchImpl: async () => ({ ok: true, status: 200, json: async () => FIXTURE_FULL }) });

@@ -166,6 +166,41 @@ describe('App', () => {
     expect(within(module).getByText('综合 2 个来源生成，结论仍需回到原文核对。')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: '查看依据' })).toHaveLength(originalCards);
     expect(screen.getByRole('switch', { name: 'AI总结' })).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: '在 AI 助手中继续追问总结' }));
+    const assistant = await screen.findByRole('dialog', { name: 'AI 对话助手' });
+    expect(within(assistant).getByText(/综合当前帖子，旅行镜头的选择/)).toBeInTheDocument();
+    expect(within(assistant).getAllByRole('link').length).toBeGreaterThan(0);
+    fireEvent.click(within(assistant).getByRole('switch', { name: '显示回答依据' }));
+    expect(within(assistant).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('opens the floating AI assistant, remembers search history and labels answers without articles', async () => {
+    window.localStorage.setItem(USER_LIBRARY_KEY, JSON.stringify({
+      ...emptyUserLibrary,
+      history: [{ id: 'search:paper', question: '怎样判断论文是否可靠？', searchedAt: '2026-11-28T10:00:00.000Z' }]
+    }));
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/chat') {
+        return {
+          ok: true,
+          json: async () => ({ ok: true, data: { answer: '当前简报没有覆盖这个问题，需要补充具体条件。', evidence: [], hasArticleEvidence: false, memoryUsed: 1 } })
+        };
+      }
+      return { ok: true, json: async () => bundledCases };
+    }));
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: '打开 AI 助手' }));
+    const assistant = await screen.findByRole('dialog', { name: 'AI 对话助手' });
+    expect(within(assistant).getByText('已参考 1 条搜索记录')).toBeInTheDocument();
+    expect(within(assistant).getByRole('button', { name: '怎样判断论文是否可靠？' })).toBeInTheDocument();
+    fireEvent.change(within(assistant).getByRole('textbox', { name: '向 AI 提问' }), { target: { value: '这和租房隔音有什么关系？' } });
+    fireEvent.click(within(assistant).getByRole('button', { name: '发送问题' }));
+
+    expect(await within(assistant).findByText('当前简报没有覆盖这个问题，需要补充具体条件。')).toBeInTheDocument();
+    expect(within(assistant).getByText('未找到相关文章，答案由AI思考得出')).toBeInTheDocument();
   });
 
   it('labels a generated brief as a real Zhihu online search result', async () => {

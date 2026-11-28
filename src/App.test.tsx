@@ -4,7 +4,7 @@ import App from './App';
 import { bundledCases } from './lib/caseData';
 import { RECENT_SEARCHES_KEY } from './lib/recentSearches';
 import { USER_LIBRARY_KEY, emptyUserLibrary, toggleFollow } from './lib/userLibrary';
-import { KEYWORD_TREES_KEY } from './lib/keywordExplore';
+import { KEYWORD_TREES_KEY, KEYWORD_VISITED_NODES_KEY } from './lib/keywordExplore';
 
 describe('App', () => {
   afterEach(() => {
@@ -271,6 +271,7 @@ describe('App', () => {
     expect(unvisitedTravelNode).toHaveClass('keyword-node-unvisited');
     fireEvent.click(unvisitedTravelNode);
     expect(unvisitedTravelNode).not.toHaveClass('keyword-node-unvisited');
+    expect(JSON.parse(window.localStorage.getItem(KEYWORD_VISITED_NODES_KEY) || '[]')).toHaveLength(2);
     const initialRelatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
     expect(within(initialRelatedPanel).getAllByRole('link').length).toBeGreaterThan(0);
 
@@ -391,5 +392,32 @@ describe('App', () => {
     expect(new Set(levelOneNodes.map(node => node.style.getPropertyValue('--keyword-font-size'))).size).toBe(1);
     expect(new Set(levelTwoNodes.map(node => node.style.getPropertyValue('--keyword-font-size'))).size).toBe(1);
     expect(Number.parseFloat(levelTwoNodes[0].style.getPropertyValue('--keyword-font-size'))).toBeLessThan(Number.parseFloat(levelOneNodes[0].style.getPropertyValue('--keyword-font-size')));
+  });
+
+  it('hides unused recommendations and reveals only one requested child level', () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: '关键词探索' }));
+
+    const canvas = screen.getByTestId('keyword-tree-canvas');
+    fireEvent.click(within(canvas).getByRole('button', { name: /旅行镜头/ }));
+    fireEvent.click(within(canvas).getByRole('button', { name: /焦段覆盖/ }));
+    expect(within(canvas).getByRole('button', { name: /焦段覆盖原理/ })).toBeInTheDocument();
+
+    const toggle = within(canvas).getByTestId('unused-node-toggle');
+    expect(toggle).toHaveTextContent('隐藏未用节点');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveTextContent('显示全部节点');
+    expect(within(canvas).getAllByTestId('keyword-node')).toHaveLength(3);
+    expect(within(canvas).queryByRole('button', { name: /城市漫步/ })).not.toBeInTheDocument();
+    expect(within(canvas).queryByRole('button', { name: /焦段覆盖原理/ })).not.toBeInTheDocument();
+
+    const travelMenu = within(canvas).getByRole('menu', { name: '旅行镜头子树显示设置', hidden: true });
+    fireEvent.click(within(travelMenu).getByRole('menuitem', { name: '展现子树', hidden: true }));
+    expect(within(canvas).getByRole('button', { name: /镜头重量/ })).toBeInTheDocument();
+    expect(within(canvas).queryByRole('button', { name: /焦段覆盖原理/ })).not.toBeInTheDocument();
+
+    const focalMenu = within(canvas).getByRole('menu', { name: '焦段覆盖子树显示设置', hidden: true });
+    fireEvent.click(within(focalMenu).getByRole('menuitem', { name: '展现子树', hidden: true }));
+    expect(within(canvas).getByRole('button', { name: /焦段覆盖原理/ })).toBeInTheDocument();
   });
 });

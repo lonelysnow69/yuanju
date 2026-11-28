@@ -1,12 +1,14 @@
 import type { PresetBrief } from './caseData';
 
 export const KEYWORD_TREES_KEY = 'qian-ti-keyword-trees-v1';
+export const KEYWORD_VISITED_NODES_KEY = 'qian-ti-keyword-visited-nodes-v1';
 
 export type KeywordNode = {
   id: string;
   label: string;
   children: KeywordNode[];
   childrenHidden?: boolean;
+  origin?: 'root' | 'recommended' | 'custom';
 };
 
 export type KeywordTree = {
@@ -76,13 +78,13 @@ export function recommendKeywords(keyword: string) {
   return [`${root}原理`, `${root}场景`, `${root}方法`, `${root}误区`, `${root}进阶`];
 }
 
-function createNode(label: string): KeywordNode {
-  return { id: createId('node'), label: label.trim(), children: [], childrenHidden: false };
+function createNode(label: string, origin: KeywordNode['origin'] = 'recommended'): KeywordNode {
+  return { id: createId('node'), label: label.trim(), children: [], childrenHidden: false, origin };
 }
 
 export function createKeywordTree(rootLabel: string, now = new Date().toISOString()): KeywordTree {
-  const root = createNode(rootLabel);
-  root.children = recommendKeywords(root.label).map(createNode);
+  const root = createNode(rootLabel, 'root');
+  root.children = recommendKeywords(root.label).map(label => createNode(label, 'recommended'));
   return { id: createId('tree'), name: root.label, root, createdAt: now, updatedAt: now };
 }
 
@@ -94,7 +96,7 @@ function updateNode(node: KeywordNode, nodeId: string, updater: (node: KeywordNo
 export function addRecommendedChildren(tree: KeywordTree, nodeId: string, now = new Date().toISOString()) {
   const root = updateNode(tree.root, nodeId, node => {
     const existing = new Set(node.children.map(child => normalized(child.label)));
-    const additions = recommendKeywords(node.label).filter(label => !existing.has(normalized(label))).map(createNode);
+    const additions = recommendKeywords(node.label).filter(label => !existing.has(normalized(label))).map(label => createNode(label, 'recommended'));
     return { ...node, children: [...node.children, ...additions] };
   });
   return { ...tree, root, updatedAt: now };
@@ -105,7 +107,7 @@ export function addCustomChild(tree: KeywordTree, nodeId: string, label: string,
   if (!clean) return tree;
   const root = updateNode(tree.root, nodeId, node => {
     if (node.children.some(child => normalized(child.label) === normalized(clean))) return node;
-    return { ...node, children: [...node.children, createNode(clean)] };
+    return { ...node, children: [...node.children, createNode(clean, 'custom')] };
   });
   return { ...tree, root, updatedAt: now };
 }
@@ -184,6 +186,19 @@ export function loadKeywordTrees(): KeywordTree[] {
 
 export function saveKeywordTrees(trees: KeywordTree[]) {
   window.localStorage.setItem(KEYWORD_TREES_KEY, JSON.stringify(trees));
+}
+
+export function loadVisitedKeywordNodeIds() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(KEYWORD_VISITED_NODES_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string' && value.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveVisitedKeywordNodeIds(nodeIds: Iterable<string>) {
+  window.localStorage.setItem(KEYWORD_VISITED_NODES_KEY, JSON.stringify(Array.from(new Set(nodeIds))));
 }
 
 export function keywordPathQuery(path: KeywordNode[]) {

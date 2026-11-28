@@ -5,6 +5,8 @@ import {
   ChevronRight,
   FolderTree,
   GitBranch,
+  Eye,
+  EyeOff,
   Link2,
   PanelLeftClose,
   PanelLeftOpen,
@@ -25,10 +27,12 @@ import {
   keywordLevelFontSizes,
   keywordPathQuery,
   keywordPostsFromZhihuSources,
+  loadVisitedKeywordNodeIds,
   loadKeywordTrees,
   relatedPostsForPath,
   renameKeywordTree,
   saveKeywordTrees,
+  saveVisitedKeywordNodeIds,
   setSubtreeVisibility
 } from '@/lib/keywordExplore';
 import { Badge } from '@/components/ui/badge';
@@ -43,17 +47,28 @@ type KeywordTreeNodeViewProps = {
   depth: number;
   activeId: string;
   visitedNodeIds: Set<string>;
+  hideUnusedNodes: boolean;
+  revealedUnusedParents: Set<string>;
   levelFontSizes: number[];
   onActivate: (node: KeywordNode) => void;
   onVisit: (node: KeywordNode) => void;
   onDeleteSubtree: (node: KeywordNode) => void;
   onGenerate: (node: KeywordNode) => void;
   onSetVisibility: (node: KeywordNode, visible: boolean) => void;
+  onRevealUnusedChildren: (node: KeywordNode) => void;
+  onHideChildren: (node: KeywordNode) => void;
 };
 
-function KeywordTreeNodeView({ node, depth, activeId, visitedNodeIds, levelFontSizes, onActivate, onVisit, onDeleteSubtree, onGenerate, onSetVisibility }: KeywordTreeNodeViewProps) {
+function KeywordTreeNodeView({ node, depth, activeId, visitedNodeIds, hideUnusedNodes, revealedUnusedParents, levelFontSizes, onActivate, onVisit, onDeleteSubtree, onGenerate, onSetVisibility, onRevealUnusedChildren, onHideChildren }: KeywordTreeNodeViewProps) {
   const hasChildren = node.children.length > 0;
   const subtreeVisible = hasChildren && !node.childrenHidden;
+  const unusedChildrenRevealed = revealedUnusedParents.has(node.id);
+  const visibleChildren = hideUnusedNodes && !unusedChildrenRevealed
+    ? node.children.filter(child => child.origin === 'custom' || visitedNodeIds.has(child.id))
+    : node.children;
+  const hasHiddenUnusedChildren = hideUnusedNodes && visibleChildren.length < node.children.length;
+  const canHideChildren = subtreeVisible && visibleChildren.length > 0;
+  const canShowChildren = hasChildren && (!subtreeVisible || hasHiddenUnusedChildren);
   const fontSize = levelFontSizes[depth] ?? Math.max(8, 16 - depth * 1.5);
   const nodeWidth = depth === 0 ? 148 : Math.max(76, Math.min(144, fontSize * 7.4));
   const nodeStyle = {
@@ -89,14 +104,14 @@ function KeywordTreeNodeView({ node, depth, activeId, visitedNodeIds, levelFontS
             role="menu"
             aria-label={`${node.label}子树显示设置`}
           >
-            <button type="button" role="menuitem" disabled={!subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, false); }}>隐藏子树</button>
-            <button type="button" role="menuitem" disabled={subtreeVisible} onClick={event => { event.stopPropagation(); onSetVisibility(node, true); }}>展现子树</button>
+            <button type="button" role="menuitem" disabled={!canHideChildren} onClick={event => { event.stopPropagation(); onHideChildren(node); }}>隐藏子树</button>
+            <button type="button" role="menuitem" disabled={!canShowChildren} onClick={event => { event.stopPropagation(); hideUnusedNodes ? onRevealUnusedChildren(node) : onSetVisibility(node, true); }}>展现子树</button>
             <button type="button" role="menuitem" className="keyword-node-menu-danger" onClick={event => { event.stopPropagation(); onDeleteSubtree(node); }}>删除子树</button>
           </div>
         )}
       </div>
-      {subtreeVisible && (
-        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} visitedNodeIds={visitedNodeIds} levelFontSizes={levelFontSizes} onActivate={onActivate} onVisit={onVisit} onDeleteSubtree={onDeleteSubtree} onGenerate={onGenerate} onSetVisibility={onSetVisibility} />)}</ul>
+      {subtreeVisible && visibleChildren.length > 0 && (
+        <ul>{visibleChildren.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} visitedNodeIds={visitedNodeIds} hideUnusedNodes={hideUnusedNodes} revealedUnusedParents={revealedUnusedParents} levelFontSizes={levelFontSizes} onActivate={onActivate} onVisit={onVisit} onDeleteSubtree={onDeleteSubtree} onGenerate={onGenerate} onSetVisibility={onSetVisibility} onRevealUnusedChildren={onRevealUnusedChildren} onHideChildren={onHideChildren} />)}</ul>
       )}
     </li>
   );
@@ -114,7 +129,9 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const [customKeyword, setCustomKeyword] = useState('');
   const [renamingTreeId, setRenamingTreeId] = useState('');
   const [renameDraft, setRenameDraft] = useState('');
-  const [visitedNodeIds, setVisitedNodeIds] = useState<Set<string>>(() => new Set(trees.map(tree => tree.root.id)));
+  const [visitedNodeIds, setVisitedNodeIds] = useState<Set<string>>(() => new Set([...loadVisitedKeywordNodeIds(), ...trees.map(tree => tree.root.id)]));
+  const [hideUnusedNodes, setHideUnusedNodes] = useState(false);
+  const [revealedUnusedParents, setRevealedUnusedParents] = useState<Set<string>>(() => new Set());
   const [visiblePostCount, setVisiblePostCount] = useState(5);
   const [onlinePosts, setOnlinePosts] = useState<ReturnType<typeof keywordPostsFromZhihuSources> | null>(null);
   const [postsLoading, setPostsLoading] = useState(false);
@@ -132,6 +149,7 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const levelFontSizes = useMemo(() => activeTree ? keywordLevelFontSizes(activeTree.root, treeCanvasWidth) : [], [activeTree, treeCanvasWidth]);
 
   useEffect(() => saveKeywordTrees(trees), [trees]);
+  useEffect(() => saveVisitedKeywordNodeIds(visitedNodeIds), [visitedNodeIds]);
 
   useEffect(() => setVisiblePostCount(5), [activeNodeId, activeTreeId]);
 
@@ -246,7 +264,33 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   }
 
   function visitNode(node: KeywordNode) {
-    setVisitedNodeIds(current => new Set(current).add(node.id));
+    setVisitedNodeIds(current => {
+      const next = new Set(current).add(node.id);
+      saveVisitedKeywordNodeIds(next);
+      return next;
+    });
+  }
+
+  function revealUnusedChildren(node: KeywordNode) {
+    setRevealedUnusedParents(current => new Set(current).add(node.id));
+    updateActiveTree(tree => setSubtreeVisibility(tree, node.id, true));
+  }
+
+  function hideChildren(node: KeywordNode) {
+    setRevealedUnusedParents(current => {
+      const next = new Set(current);
+      next.delete(node.id);
+      return next;
+    });
+    updateActiveTree(tree => setSubtreeVisibility(tree, node.id, false));
+  }
+
+  function toggleUnusedNodes() {
+    setHideUnusedNodes(current => {
+      const next = !current;
+      if (!next) setRevealedUnusedParents(new Set());
+      return next;
+    });
   }
 
   function addCustomKeyword(event: FormEvent) {
@@ -315,8 +359,14 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
 
           <main className="min-w-0 overflow-hidden rounded-[2rem] border border-white bg-white/80 shadow-[0_24px_70px_rgba(30,41,59,.08)] backdrop-blur">
             {activeTree ? (
-              <div ref={treeCanvasRef} className="keyword-tree min-h-[34rem] overflow-auto px-6 py-10" data-testid="keyword-tree-canvas">
-                <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} visitedNodeIds={visitedNodeIds} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onVisit={visitNode} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} /></ul>
+              <div ref={treeCanvasRef} className={cn('keyword-tree min-h-[34rem] overflow-auto px-4 pb-10 pt-4 sm:px-6', hideUnusedNodes && 'keyword-tree-filtered')} data-testid="keyword-tree-canvas">
+                <div className="sticky left-0 top-0 z-50 mb-3 flex w-fit rounded-xl border border-slate-200/80 bg-white/90 p-1 shadow-sm backdrop-blur">
+                  <Button type="button" variant={hideUnusedNodes ? 'default' : 'ghost'} size="sm" aria-pressed={hideUnusedNodes} onClick={toggleUnusedNodes} data-testid="unused-node-toggle">
+                    {hideUnusedNodes ? <Eye className="mr-2 h-4 w-4" /> : <EyeOff className="mr-2 h-4 w-4" />}
+                    {hideUnusedNodes ? '显示全部节点' : '隐藏未用节点'}
+                  </Button>
+                </div>
+                <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} visitedNodeIds={visitedNodeIds} hideUnusedNodes={hideUnusedNodes} revealedUnusedParents={revealedUnusedParents} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onVisit={visitNode} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} onRevealUnusedChildren={revealUnusedChildren} onHideChildren={hideChildren} /></ul>
               </div>
             ) : (
               <div className="grid min-h-[34rem] place-items-center p-8 text-center"><div><GitBranch className="mx-auto h-8 w-8 text-slate-300" /><strong className="mt-4 block text-lg">还没有探索树</strong><p className="mt-2 text-sm text-slate-500">从上方输入一个关键词开始。</p></div></div>

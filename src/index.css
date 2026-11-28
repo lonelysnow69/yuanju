@@ -60,9 +60,18 @@
 
 .keyword-tree li {
   position: relative;
-  padding: 1.75rem .25rem 0;
+  padding: 1.75rem .12rem 0;
   list-style: none;
   text-align: center;
+}
+
+.keyword-tree-filtered > ul {
+  min-width: max-content;
+  margin-inline: auto;
+}
+
+.keyword-tree-filtered ul {
+  min-width: max-content;
 }
 
 .keyword-tree > ul > li { padding-top: 0; }

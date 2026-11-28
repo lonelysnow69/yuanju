@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { bundledCases } from './caseData';
 import {
   KEYWORD_TREES_KEY,
+  KEYWORD_VISITED_NODES_KEY,
   addCustomChild,
   addRecommendedChildren,
   createKeywordTree,
@@ -11,8 +12,10 @@ import {
   keywordPathQuery,
   keywordPostsFromZhihuSources,
   loadKeywordTrees,
+  loadVisitedKeywordNodeIds,
   relatedPostsForPath,
   saveKeywordTrees,
+  saveVisitedKeywordNodeIds,
   setSubtreeVisibility,
   visibleKeywordLevels
 } from './keywordExplore';
@@ -45,6 +48,16 @@ describe('keyword exploration trees', () => {
     expect(posts.length).toBeGreaterThan(0);
     expect(posts.every(post => post.score > 0)).toBe(true);
     expect(posts[0].url).toMatch(/^https:\/\//);
+  });
+
+  it('persists which generated nodes have already been used', () => {
+    const tree = createKeywordTree('旅行摄影');
+    const usedIds = [tree.root.id, tree.root.children[0].id];
+
+    saveVisitedKeywordNodeIds(usedIds);
+
+    expect(loadVisitedKeywordNodeIds()).toEqual(usedIds);
+    expect(window.localStorage.getItem(KEYWORD_VISITED_NODES_KEY)).toBeTruthy();
   });
 
   it('maps valid Zhihu path-search results and drops malformed sources', () => {

@@ -233,16 +233,26 @@ describe('App', () => {
 
     expect(window.location.pathname).toBe('/keyword-explore');
     expect(screen.getByRole('heading', { name: '关键词探索' })).toBeInTheDocument();
+    expect(screen.getByTestId('new-tree-form')).toHaveClass('xl:col-start-2');
+    expect(screen.getByTestId('keyword-related-panel')).toHaveClass('lg:-mt-12');
+    expect(screen.queryByRole('button', { name: '智能生成 5 个子词' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '探索树名称' })).not.toBeInTheDocument();
     const canvas = screen.getByTestId('keyword-tree-canvas');
     const initialKeywordNodes = within(canvas).getAllByTestId('keyword-node');
     expect(initialKeywordNodes).toHaveLength(6);
     expect(initialKeywordNodes.find(node => node.getAttribute('data-keyword-depth') === '0')).toHaveClass('keyword-node-root');
+    const unvisitedTravelNode = within(canvas).getByRole('button', { name: /旅行镜头/ });
+    expect(unvisitedTravelNode).toHaveClass('keyword-node-unvisited');
+    fireEvent.mouseEnter(unvisitedTravelNode);
+    expect(unvisitedTravelNode).toHaveClass('keyword-node-unvisited');
+    fireEvent.click(unvisitedTravelNode);
+    expect(unvisitedTravelNode).not.toHaveClass('keyword-node-unvisited');
     const initialRelatedPanel = screen.getByRole('complementary', { name: '关键词关联内容' });
     expect(within(initialRelatedPanel).getAllByRole('link').length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByRole('textbox', { name: '输入根关键词' }), { target: { value: '咖啡' } });
     fireEvent.click(screen.getByRole('button', { name: '新建探索树' }));
-    expect(screen.getByRole('textbox', { name: '探索树名称' })).toHaveValue('咖啡');
+    expect(screen.getByRole('button', { name: /咖啡根词：咖啡/ })).toBeInTheDocument();
     expect(within(canvas).getAllByTestId('keyword-node')).toHaveLength(6);
     expect(within(screen.getByRole('complementary', { name: '关键词关联内容' })).getAllByRole('link').length).toBeGreaterThan(0);
 
@@ -256,8 +266,9 @@ describe('App', () => {
     fireEvent.click(within(relatedPanel).getByRole('button', { name: '添加自定义子词' }));
     expect(within(canvas).getByRole('button', { name: /手冲/ })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox', { name: '探索树名称' }), { target: { value: '咖啡知识图谱' } });
-    fireEvent.click(screen.getByRole('button', { name: '保存树名' }));
+    fireEvent.click(screen.getByRole('button', { name: '重命名探索树：咖啡' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '重命名探索树：咖啡' }), { target: { value: '咖啡知识图谱' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存探索树名称：咖啡' }));
     expect(screen.getByText('咖啡知识图谱')).toBeInTheDocument();
     expect(JSON.parse(window.localStorage.getItem(KEYWORD_TREES_KEY) || '[]')).toHaveLength(2);
 

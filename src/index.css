@@ -126,7 +126,18 @@
   padding: .75rem .7rem;
   color: #1e293b;
   box-shadow: 0 10px 28px rgba(30, 41, 59, .08);
-  transition: transform .22s ease, border-color .22s ease, background-color .22s ease, box-shadow .22s ease;
+  transition: transform .22s ease, border-color .22s ease, background-color .22s ease, box-shadow .22s ease, opacity .22s ease, filter .22s ease;
+}
+
+.keyword-node-unvisited {
+  opacity: .48;
+  filter: saturate(.55);
+}
+
+.keyword-node-unvisited:hover,
+.keyword-node-unvisited:focus-visible,
+.keyword-node-unvisited.keyword-node-active {
+  opacity: .68;
 }
 
 .keyword-node span {

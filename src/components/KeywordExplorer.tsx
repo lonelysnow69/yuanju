@@ -1,6 +1,7 @@
 import { CSSProperties, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BrainCircuit,
+  Check,
   ChevronRight,
   FolderTree,
   GitBranch,
@@ -8,9 +9,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Save,
-  Sparkles,
-  Trash2
+  TextCursorInput,
+  Trash2,
+  X
 } from 'lucide-react';
 import type { PresetBrief } from '@/lib/caseData';
 import {
@@ -41,14 +42,16 @@ type KeywordTreeNodeViewProps = {
   node: KeywordNode;
   depth: number;
   activeId: string;
+  visitedNodeIds: Set<string>;
   levelFontSizes: number[];
   onActivate: (node: KeywordNode) => void;
+  onVisit: (node: KeywordNode) => void;
   onDeleteSubtree: (node: KeywordNode) => void;
   onGenerate: (node: KeywordNode) => void;
   onSetVisibility: (node: KeywordNode, visible: boolean) => void;
 };
 
-function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate, onDeleteSubtree, onGenerate, onSetVisibility }: KeywordTreeNodeViewProps) {
+function KeywordTreeNodeView({ node, depth, activeId, visitedNodeIds, levelFontSizes, onActivate, onVisit, onDeleteSubtree, onGenerate, onSetVisibility }: KeywordTreeNodeViewProps) {
   const hasChildren = node.children.length > 0;
   const subtreeVisible = hasChildren && !node.childrenHidden;
   const fontSize = levelFontSizes[depth] ?? Math.max(8, 16 - depth * 1.5);
@@ -63,11 +66,12 @@ function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate
       <div className="keyword-node-shell">
         <button
           type="button"
-          className={cn('keyword-node', depth === 0 && 'keyword-node-root', node.id === activeId && 'keyword-node-active')}
+          className={cn('keyword-node', depth === 0 && 'keyword-node-root', depth > 0 && !visitedNodeIds.has(node.id) && 'keyword-node-unvisited', node.id === activeId && 'keyword-node-active')}
           onMouseEnter={() => onActivate(node)}
           onFocus={() => onActivate(node)}
           onClick={() => {
             onActivate(node);
+            onVisit(node);
             if (!hasChildren) onGenerate(node);
           }}
           aria-pressed={node.id === activeId}
@@ -92,7 +96,7 @@ function KeywordTreeNodeView({ node, depth, activeId, levelFontSizes, onActivate
         )}
       </div>
       {subtreeVisible && (
-        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} levelFontSizes={levelFontSizes} onActivate={onActivate} onDeleteSubtree={onDeleteSubtree} onGenerate={onGenerate} onSetVisibility={onSetVisibility} />)}</ul>
+        <ul>{node.children.map(child => <KeywordTreeNodeView key={child.id} node={child} depth={depth + 1} activeId={activeId} visitedNodeIds={visitedNodeIds} levelFontSizes={levelFontSizes} onActivate={onActivate} onVisit={onVisit} onDeleteSubtree={onDeleteSubtree} onGenerate={onGenerate} onSetVisibility={onSetVisibility} />)}</ul>
       )}
     </li>
   );
@@ -108,7 +112,9 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [rootKeyword, setRootKeyword] = useState('');
   const [customKeyword, setCustomKeyword] = useState('');
-  const [treeName, setTreeName] = useState(() => trees[0]?.name || '');
+  const [renamingTreeId, setRenamingTreeId] = useState('');
+  const [renameDraft, setRenameDraft] = useState('');
+  const [visitedNodeIds, setVisitedNodeIds] = useState<Set<string>>(() => new Set(trees.map(tree => tree.root.id)));
   const [visiblePostCount, setVisiblePostCount] = useState(5);
   const [onlinePosts, setOnlinePosts] = useState<ReturnType<typeof keywordPostsFromZhihuSources> | null>(null);
   const [postsLoading, setPostsLoading] = useState(false);
@@ -184,12 +190,11 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
     if (!activeTree) {
       setActiveTreeId('');
       setActiveNodeId('');
-      setTreeName('');
       return;
     }
     setActiveTreeId(activeTree.id);
     if (!findNodePath(activeTree.root, activeNodeId)) setActiveNodeId(activeTree.root.id);
-    setTreeName(activeTree.name);
+    setVisitedNodeIds(current => new Set(current).add(activeTree.root.id));
   }, [activeTree?.id]);
 
   function createTree(event: FormEvent) {
@@ -199,7 +204,7 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
     setTrees(current => [next, ...current]);
     setActiveTreeId(next.id);
     setActiveNodeId(next.root.id);
-    setTreeName(next.name);
+    setVisitedNodeIds(current => new Set(current).add(next.root.id));
     setRootKeyword('');
   }
 
@@ -211,7 +216,7 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   function selectTree(tree: KeywordTree) {
     setActiveTreeId(tree.id);
     setActiveNodeId(tree.root.id);
-    setTreeName(tree.name);
+    setVisitedNodeIds(current => new Set(current).add(tree.root.id));
   }
 
   function deleteTree(treeId: string) {
@@ -220,15 +225,28 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
       if (treeId === activeTreeId) {
         setActiveTreeId(next[0]?.id || '');
         setActiveNodeId(next[0]?.root.id || '');
-        setTreeName(next[0]?.name || '');
       }
+      if (treeId === renamingTreeId) setRenamingTreeId('');
       return next;
     });
   }
 
-  function saveName(event: FormEvent) {
+  function saveName(event: FormEvent, treeId: string) {
     event.preventDefault();
-    updateActiveTree(tree => renameKeywordTree(tree, treeName));
+    const clean = renameDraft.trim();
+    if (!clean) return;
+    setTrees(current => current.map(tree => tree.id === treeId ? renameKeywordTree(tree, clean) : tree));
+    setRenamingTreeId('');
+    setRenameDraft('');
+  }
+
+  function beginRename(tree: KeywordTree) {
+    setRenamingTreeId(tree.id);
+    setRenameDraft(tree.name);
+  }
+
+  function visitNode(node: KeywordNode) {
+    setVisitedNodeIds(current => new Set(current).add(node.id));
   }
 
   function addCustomKeyword(event: FormEvent) {
@@ -250,12 +268,12 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
       <div className="absolute -left-32 top-12 h-96 w-96 rounded-full bg-indigo-300/20 blur-3xl" />
       <div className="absolute -right-24 top-1/3 h-80 w-80 rounded-full bg-lime-200/35 blur-3xl" />
       <div className="relative mx-auto max-w-[100rem] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-        <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+        <div className="grid gap-6 xl:grid-cols-[minmax(15rem,1fr)_minmax(32rem,52rem)_minmax(15rem,1fr)] xl:items-end">
           <div>
             <Badge variant="outline" className="border-indigo-200 bg-white/80 px-3 py-1.5 text-indigo-700"><BrainCircuit className="mr-1.5 h-4 w-4" />从一个词，长出一条知识路径</Badge>
             <h1 className="mt-5 text-4xl font-semibold tracking-[-.055em] text-slate-950 sm:text-5xl">关键词探索</h1>
           </div>
-          <form className="flex w-full max-w-2xl gap-2 rounded-[1.5rem] border border-white bg-white/85 p-2 shadow-lift backdrop-blur" onSubmit={createTree}>
+          <form className="flex w-full gap-2 rounded-[1.5rem] border border-white bg-white/85 p-2 shadow-lift backdrop-blur xl:col-start-2" onSubmit={createTree} data-testid="new-tree-form">
             <Input value={rootKeyword} onChange={event => setRootKeyword(event.target.value)} placeholder="输入一个根关键词，例如：手机电池" aria-label="输入根关键词" className="border-0 bg-transparent shadow-none" />
             <Button type="submit"><Plus className="mr-2 h-4 w-4" />新建探索树</Button>
           </form>
@@ -273,11 +291,22 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
               <div className="max-h-[65vh] space-y-2 overflow-y-auto p-3">
                 {trees.length ? trees.map(tree => (
                   <div key={tree.id} className={cn('group flex items-center gap-2 rounded-2xl border p-2 transition', tree.id === activeTree?.id ? 'border-indigo-200 bg-indigo-50' : 'border-transparent hover:border-slate-200 hover:bg-slate-50')}>
-                    <button type="button" className="min-w-0 flex-1 px-2 py-1 text-left" onClick={() => selectTree(tree)}>
-                      <strong className="block truncate text-sm">{tree.name}</strong>
-                      <span className="mt-1 block text-xs text-slate-400">根词：{tree.root.label}</span>
-                    </button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-slate-400 hover:text-rose-600" onClick={() => deleteTree(tree.id)} aria-label={`删除探索树：${tree.name}`}><Trash2 className="h-4 w-4" /></Button>
+                    {renamingTreeId === tree.id ? (
+                      <form className="flex min-w-0 flex-1 items-center gap-1" onSubmit={event => saveName(event, tree.id)}>
+                        <Input autoFocus value={renameDraft} onChange={event => setRenameDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setRenamingTreeId(''); }} aria-label={`重命名探索树：${tree.name}`} className="h-9 min-w-0 bg-white px-2 text-sm font-semibold" />
+                        <Button type="submit" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-indigo-600" aria-label={`保存探索树名称：${tree.name}`}><Check className="h-4 w-4" /></Button>
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-slate-400" onClick={() => setRenamingTreeId('')} aria-label={`取消重命名：${tree.name}`}><X className="h-4 w-4" /></Button>
+                      </form>
+                    ) : (
+                      <>
+                        <button type="button" className="min-w-0 flex-1 px-2 py-1 text-left" onClick={() => selectTree(tree)}>
+                          <strong className="block truncate text-sm">{tree.name}</strong>
+                          <span className="mt-1 block text-xs text-slate-400">根词：{tree.root.label}</span>
+                        </button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-slate-400 hover:text-indigo-600" onClick={() => beginRename(tree)} aria-label={`重命名探索树：${tree.name}`}><TextCursorInput className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-slate-400 hover:text-rose-600" onClick={() => deleteTree(tree.id)} aria-label={`删除探索树：${tree.name}`}><Trash2 className="h-4 w-4" /></Button>
+                      </>
+                    )}
                   </div>
                 )) : <div className="p-5 text-center text-sm leading-6 text-slate-500">输入关键词，新建第一棵探索树。</div>}
               </div>
@@ -286,24 +315,15 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
 
           <main className="min-w-0 overflow-hidden rounded-[2rem] border border-white bg-white/80 shadow-[0_24px_70px_rgba(30,41,59,.08)] backdrop-blur">
             {activeTree ? (
-              <>
-                <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-                  <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={saveName}>
-                    <Input value={treeName} onChange={event => setTreeName(event.target.value)} aria-label="探索树名称" className="max-w-sm border-slate-200 bg-white font-semibold" />
-                    <Button type="submit" variant="outline" size="sm"><Save className="mr-1.5 h-4 w-4" />保存树名</Button>
-                  </form>
-                  <span className="text-xs text-slate-400">悬停任意词，右侧内容随路径更新</span>
-                </div>
-                <div ref={treeCanvasRef} className="keyword-tree min-h-[34rem] overflow-auto px-6 py-10" data-testid="keyword-tree-canvas">
-                  <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} /></ul>
-                </div>
-              </>
+              <div ref={treeCanvasRef} className="keyword-tree min-h-[34rem] overflow-auto px-6 py-10" data-testid="keyword-tree-canvas">
+                <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} visitedNodeIds={visitedNodeIds} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onVisit={visitNode} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} /></ul>
+              </div>
             ) : (
               <div className="grid min-h-[34rem] place-items-center p-8 text-center"><div><GitBranch className="mx-auto h-8 w-8 text-slate-300" /><strong className="mt-4 block text-lg">还没有探索树</strong><p className="mt-2 text-sm text-slate-500">从上方输入一个关键词开始。</p></div></div>
             )}
           </main>
 
-          <aside className="flex max-h-[calc(100svh-6.5rem)] flex-col overflow-hidden rounded-[2rem] border border-slate-200/80 bg-[#171923] text-white shadow-[0_25px_70px_rgba(15,23,42,.22)] lg:sticky lg:top-24 lg:h-[calc(100vh-7rem)]" aria-label="关键词关联内容">
+          <aside className="flex max-h-[calc(100svh-6.5rem)] flex-col overflow-hidden rounded-[2rem] border border-slate-200/80 bg-[#171923] text-white shadow-[0_25px_70px_rgba(15,23,42,.22)] lg:sticky lg:top-16 lg:-mt-12 lg:h-[calc(100vh-7rem)]" aria-label="关键词关联内容" data-testid="keyword-related-panel">
             {activeNode ? (
               <>
                 <div className="shrink-0 border-b border-white/10 p-5">
@@ -311,7 +331,6 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
                     {activePath.map((node, index) => <span key={node.id} className="flex items-center gap-1.5">{index > 0 && <ChevronRight className="h-3 w-3" />}{node.label}</span>)}
                   </div>
                   <h2 className="mt-3 text-2xl font-semibold tracking-tight">{activeNode.label}</h2>
-                  <Button size="sm" className="mt-4 bg-indigo-500 hover:bg-indigo-400" onClick={() => updateActiveTree(tree => addRecommendedChildren(tree, activeNode.id))}><Sparkles className="mr-1.5 h-4 w-4" />智能生成 5 个子词</Button>
                   <form className="mt-3 flex gap-2" onSubmit={addCustomKeyword}>
                     <Input value={customKeyword} onChange={event => setCustomKeyword(event.target.value)} placeholder="自定义下一个子词" aria-label="自定义子词" className="border-white/10 bg-white/10 text-white placeholder:text-white/35" />
                     <Button type="submit" variant="secondary" size="icon" aria-label="添加自定义子词"><Plus className="h-4 w-4" /></Button>

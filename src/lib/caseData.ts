@@ -237,8 +237,15 @@ export function findPresetBrief(question: string, cases: PresetBrief[] = bundled
     .some(candidate => normalizeQuestion(candidate) === normalized));
 }
 
+export function findExactPresetBrief(question: string, cases: PresetBrief[] = bundledCases) {
+  const normalized = normalizeQuestion(question);
+  return cases.find(item => [item.question, item.title]
+    .some(candidate => normalizeQuestion(candidate) === normalized));
+}
+
 export async function generatePresetBrief(question: string) {
-  const matched = findPresetBrief(question);
+  // 联想问题只是搜索入口，不能复用父案例，否则问题与简报会不一致。
+  const matched = findExactPresetBrief(question);
   if (matched) return { ok: true, mode: 'PRESET', data: matched } as const;
   if (isDirectFileMode()) {
     throw new Error('当前只支持页面中的固定案例与关联问题；在线检索将在知乎授权后开放。');

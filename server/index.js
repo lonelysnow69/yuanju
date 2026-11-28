@@ -80,7 +80,8 @@ function buildBrief(question) {
   if (!requested) {
     return { ok: false, mode: 'ERROR', code: 'QUESTION_REQUIRED', message: '请输入问题或打开已整理案例。' };
   }
-  const caseData = cases.find(item => [item.question, item.title, ...(item.relatedQuestions || []).map(entry => entry.question)]
+  // 只有主问题可以直接打开固定案例；关联问题必须重新检索并生成独立简报。
+  const caseData = cases.find(item => [item.question, item.title]
     .some(candidate => normalized(candidate) === normalized(requested)));
   if (!caseData) {
     return {

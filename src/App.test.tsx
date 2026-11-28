@@ -120,20 +120,36 @@ describe('App', () => {
     expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(1);
   });
 
-  it('prefills a related question without generating until the user confirms', async () => {
-    renderApp();
+  it('generates an independent brief for a related question instead of reusing its parent case', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const relatedQuestion = '音量百分比和实际分贝是一回事吗？';
+    const parentBrief = bundledCases.find(item => item.id === 'safe-listening')!;
+    const onlineBrief = {
+      ...parentBrief,
+      id: 'online-volume-decibel',
+      title: relatedQuestion,
+      shortTitle: '音量与分贝',
+      question: relatedQuestion,
+      mode: 'ONLINE' as const,
+      modeLabel: '知乎在线检索'
+    };
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('/api/brief')) return { ok: true, json: async () => ({ ok: true, mode: 'ONLINE', data: onlineBrief }) };
+      if (url === '/api/cases') return { ok: true, json: async () => bundledCases };
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
 
-    expect(screen.getByRole('heading', { name: '猜你想问' })).toBeInTheDocument();
-    const related = screen.getByRole('button', { name: /长焦覆盖更多，为什么不一定更适合旅行/ });
-    fireEvent.click(related);
-    expect(screen.getByRole('textbox', { name: '输入问题' })).toHaveValue('长焦覆盖更多，为什么不一定更适合旅行？');
-    expect(screen.getByRole('button', { name: '生成简报' })).toBeEnabled();
-    expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
-    expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(0);
-
+    fireEvent.change(screen.getByRole('textbox', { name: '输入问题' }), { target: { value: relatedQuestion } });
     fireEvent.click(screen.getByRole('button', { name: '生成简报' }));
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(1));
-    expect(window.location.pathname).toBe('/');
+
+    expect(await screen.findByRole('heading', { name: '音量与分贝简报' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: relatedQuestion, level: 3 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '耳机与听力简报' })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(`/api/brief?question=${encodeURIComponent(relatedQuestion)}`);
+    expect(JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]')).toHaveLength(1);
   });
 
   it('adds an AI summary module without changing the existing brief cards', async () => {

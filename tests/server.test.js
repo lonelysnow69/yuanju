@@ -22,10 +22,11 @@ test('case library exposes four distinct briefs with mostly Zhihu sources', () =
   assert.ok(cases.slice(1).every(item => item.sources.filter(source => source.provider === '知乎').length >= 2));
 });
 
-test('a related question resolves to its parent preset case', () => {
+test('a related question is not silently replaced by its parent preset case', () => {
   const result = buildBrief('充到 80% 和充到 100%，该怎么选？');
-  assert.equal(result.ok, true);
-  assert.equal(result.data.id, 'battery-charging');
+  assert.equal(result.ok, false);
+  assert.equal(result.mode, 'ONLINE');
+  assert.equal(result.code, 'ONLINE_NOT_CONFIGURED');
 });
 
 test('empty question returns a user-facing validation error', () => {

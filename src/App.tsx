@@ -40,6 +40,7 @@ import {
   BriefStatus,
   PresetBrief,
   bundledCases,
+  findExactPresetBrief,
   findPresetBrief,
   generatePresetBrief,
   loadPresetBriefs,
@@ -410,7 +411,7 @@ function App() {
   const deckItems = useMemo<DeckItem[]>(() => {
     const recentItems = recentSearches.map(item => {
       const matchedBrief = (item.caseId ? cases.find(candidate => candidate.id === item.caseId) : undefined)
-        ?? findPresetBrief(item.question, cases)
+        ?? findExactPresetBrief(item.question, cases)
         ?? null;
       return {
         id: item.id,
@@ -533,7 +534,7 @@ function App() {
       setError('请先输入一个具体问题，或者从右侧案例中选择。');
       return;
     }
-    rememberRecentSearch(normalized, findPresetBrief(normalized, cases)?.id ?? null);
+    rememberRecentSearch(normalized, findExactPresetBrief(normalized, cases)?.id ?? null);
     updateLibrary(recordSearch(library, normalized, cases));
     void recordExploreSearch(normalized).then(result => {
       if (result) setExploreData(result);
@@ -546,6 +547,12 @@ function App() {
     }
     try {
       const result = await generatePresetBrief(normalized);
+      setCases(current => {
+        const existingIndex = current.findIndex(item => item.id === result.data.id);
+        if (existingIndex < 0) return [result.data, ...current];
+        if (current[existingIndex] === result.data) return current;
+        return current.map((item, index) => index === existingIndex ? result.data : item);
+      });
       connectRecentSearchToCase(normalized, result.data.id);
       selectCase(result.data, true);
       setQuestion(normalized);

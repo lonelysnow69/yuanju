@@ -90,10 +90,9 @@ describe('App', () => {
     expect(within(explore).getByRole('heading', { name: '大家最近都在寻找什么？' })).toBeInTheDocument();
     expect(within(explore).getAllByRole('listitem')).toHaveLength(15);
     expect(within(explore).getByRole('tab', { name: '综合' })).toHaveAttribute('aria-selected', 'true');
-    const topicDistribution = within(explore).getByRole('region', { name: '探索主题分布' });
-    expect(within(topicDistribution).getAllByRole('button')).toHaveLength(6);
-    fireEvent.click(within(topicDistribution).getByRole('button', { name: '查看日常生活热榜' }));
-    expect(within(explore).getByRole('tab', { name: /日常生活/ })).toHaveAttribute('aria-selected', 'true');
+    const intentProfile = within(explore).getByRole('region', { name: '热门提问画像' });
+    expect(within(intentProfile).getByText('大家正在怎么问')).toBeInTheDocument();
+    expect(within(intentProfile).getByLabelText('共分析 15 个问题')).toBeInTheDocument();
 
     fireEvent.click(within(explore).getByRole('tab', { name: /日常生活/ }));
     expect(within(explore).getAllByRole('listitem')).toHaveLength(3);
@@ -266,8 +265,14 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: '智能生成 5 个子词' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: '探索树名称' })).not.toBeInTheDocument();
     const canvas = screen.getByTestId('keyword-tree-canvas');
-    expect(within(canvas).getByTestId('keyword-tree-viewport')).toHaveClass('overflow-hidden', 'justify-center');
-    expect(within(canvas).getByTestId('keyword-tree-fit-stage')).toHaveAttribute('data-tree-scale', '1.000');
+    const treeViewport = within(canvas).getByTestId('keyword-tree-viewport');
+    const treeStage = within(canvas).getByTestId('keyword-tree-fit-stage');
+    expect(treeViewport).toHaveClass('overflow-hidden');
+    expect(treeStage).toHaveAttribute('data-tree-scale', '1.000');
+    fireEvent.wheel(treeViewport, { ctrlKey: true, deltaY: -120, clientX: 160, clientY: 120 });
+    expect(Number(treeStage.getAttribute('data-tree-zoom'))).toBeGreaterThan(1);
+    fireEvent.click(within(canvas).getByRole('button', { name: '重置树缩放' }));
+    expect(treeStage).toHaveAttribute('data-tree-zoom', '1.000');
     const initialKeywordNodes = within(canvas).getAllByTestId('keyword-node');
     expect(initialKeywordNodes).toHaveLength(6);
     expect(initialKeywordNodes.find(node => node.getAttribute('data-keyword-depth') === '0')).toHaveClass('keyword-node-root');

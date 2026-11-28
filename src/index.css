@@ -59,10 +59,13 @@
 .keyword-tree > ul { padding-top: 0; }
 
 .keyword-tree-fit-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: max-content;
-  transform: scale(var(--keyword-tree-scale, 1));
-  transform-origin: top center;
-  transition: transform .28s cubic-bezier(.2, .75, .25, 1);
+  transform: translate(var(--keyword-tree-x, 0), var(--keyword-tree-y, 0)) scale(var(--keyword-tree-scale, 1));
+  transform-origin: top left;
+  will-change: transform;
 }
 
 .keyword-tree-fit-stage > ul {

@@ -18,7 +18,8 @@ import {
   saveKeywordTrees,
   saveVisitedKeywordNodeIds,
   setSubtreeVisibility,
-  visibleKeywordLevels
+  visibleKeywordLevels,
+  zoomKeywordTreeAtPoint
 } from './keywordExplore';
 
 describe('keyword exploration trees', () => {
@@ -131,5 +132,12 @@ describe('keyword exploration trees', () => {
     expect(keywordTreeFitScale(1600, 1200, 800, 600)).toBe(.5);
     expect(keywordTreeFitScale(600, 400, 900, 700)).toBe(1);
     expect(keywordTreeFitScale(1000, 400, 750, 500)).toBe(.75);
+  });
+
+  it('keeps the content under the pointer fixed while zooming', () => {
+    const next = zoomKeywordTreeAtPoint({ x: 100, y: 50 }, .5, 1, { x: 200, y: 100 });
+    expect(next).toEqual({ x: 0, y: 0 });
+    expect(next.x + 200 * 1).toBe(200);
+    expect(next.y + 100 * 1).toBe(100);
   });
 });

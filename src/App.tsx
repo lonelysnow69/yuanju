@@ -48,7 +48,8 @@ import {
   ExploreData,
   createSeedExploreData,
   loadExploreData,
-  recordExploreSearch
+  recordExploreSearch,
+  summarizeExploreIntents
 } from '@/lib/explore';
 import {
   RecentSearchItem,
@@ -383,8 +384,15 @@ function App() {
   const selectedExploreBoard = exploreData.boards.find(board => board.id === activeExploreBoard) ?? exploreData.boards[0];
   const exploreSplitAt = Math.ceil(selectedExploreBoard.items.length / 2);
   const exploreColumns = [selectedExploreBoard.items.slice(0, exploreSplitAt), selectedExploreBoard.items.slice(exploreSplitAt)].filter(column => column.length);
-  const exploreTopicBoards = exploreData.boards.filter(board => board.id !== 'all');
-  const exploreTopicMax = Math.max(1, ...exploreTopicBoards.map(board => board.items.length));
+  const exploreIntentSummary = summarizeExploreIntents(selectedExploreBoard.items);
+  const exploreIntentTotal = Math.max(1, selectedExploreBoard.items.length);
+  const exploreIntentColors = ['#818cf8', '#22d3ee', '#a3e635', '#fb923c'];
+  let exploreIntentCursor = 0;
+  const exploreIntentGradient = `conic-gradient(${exploreIntentSummary.map((intent, index) => {
+    const start = exploreIntentCursor;
+    exploreIntentCursor += intent.count / exploreIntentTotal * 100;
+    return `${exploreIntentColors[index]} ${start}% ${exploreIntentCursor}%`;
+  }).join(', ')}, rgba(255,255,255,.08) ${exploreIntentCursor}% 100%)`;
 
   function navigateTo(nextPage: AppPage) {
     if (window.location.protocol !== 'file:' && window.location.pathname !== pagePaths[nextPage]) {
@@ -596,36 +604,32 @@ function App() {
               <div className="lg:sticky lg:top-28">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-500 text-white shadow-lg shadow-indigo-950/30"><Compass className="h-5 w-5" /></span>
                 <h1 className="mt-6 max-w-md text-3xl font-semibold tracking-[-.045em] sm:text-5xl">大家最近都在寻找什么？</h1>
-                <div className="mt-9 grid max-w-md grid-cols-2 gap-3" aria-label="探索榜单概览">
-                  <div className="rounded-2xl border border-white/10 bg-white/[.045] px-4 py-4">
-                    <strong className="block text-2xl tabular-nums">{exploreData.boards[0]?.items.length ?? 0}</strong>
-                    <span className="mt-1 block text-xs text-white/40">热榜问题</span>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/[.045] px-4 py-4">
-                    <strong className="block text-2xl tabular-nums">{exploreTopicBoards.length}</strong>
-                    <span className="mt-1 block text-xs text-white/40">主题方向</span>
-                  </div>
-                </div>
-                <div className="mt-3 max-w-md rounded-[1.75rem] border border-white/10 bg-white/[.045] p-5 shadow-[0_24px_60px_rgba(0,0,0,.12)]" role="region" aria-label="探索主题分布" data-testid="explore-topic-distribution">
+                <div className="mt-9 max-w-md overflow-hidden rounded-[1.75rem] border border-white/10 bg-white/[.045] p-5 shadow-[0_24px_60px_rgba(0,0,0,.12)]" role="region" aria-label="热门提问画像" data-testid="explore-intent-profile">
                   <div className="flex items-center justify-between gap-3">
-                    <strong className="text-sm text-white/85">主题分布</strong>
-                    <span className="text-xs text-white/30">点击切换榜单</span>
+                    <div>
+                      <span className="text-xs font-medium uppercase tracking-[.18em] text-indigo-300">Question pulse</span>
+                      <strong className="mt-1 block text-lg text-white/90">大家正在怎么问</strong>
+                    </div>
+                    <span className="rounded-full border border-white/10 bg-white/[.05] px-3 py-1 text-xs text-white/45">{selectedExploreBoard.label}</span>
                   </div>
-                  <div className="mt-5 space-y-4">
-                    {exploreTopicBoards.map(board => {
-                      const selected = board.id === selectedExploreBoard.id;
-                      return (
-                        <button key={board.id} type="button" className="group block w-full text-left" onClick={() => setActiveExploreBoard(board.id)} aria-label={`查看${board.label}热榜`}>
-                          <span className="flex items-center justify-between gap-3 text-xs">
-                            <span className={cn('font-medium transition', selected ? 'text-indigo-300' : 'text-white/55 group-hover:text-white/80')}>{board.label}</span>
-                            <span className="tabular-nums text-white/30">{board.items.length}</span>
-                          </span>
-                          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-white/[.06]">
-                            <span className={cn('block h-full rounded-full transition-all duration-300', selected ? 'bg-indigo-400' : 'bg-white/20 group-hover:bg-white/35')} style={{ width: `${Math.max(12, board.items.length / exploreTopicMax * 100)}%` }} />
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div className="mt-6 grid grid-cols-[8.5rem_1fr] items-center gap-6">
+                    <div className="relative grid aspect-square place-items-center rounded-full p-3" style={{ background: exploreIntentGradient }} aria-label={`共分析 ${selectedExploreBoard.items.length} 个问题`}>
+                      <div className="grid h-full w-full place-items-center rounded-full bg-[#1d1f29] text-center shadow-inner">
+                        <div><strong className="block text-3xl tabular-nums">{selectedExploreBoard.items.length}</strong><span className="text-xs text-white/35">个问题</span></div>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      {exploreIntentSummary.map((intent, index) => (
+                        <div key={intent.id} className="flex items-center gap-3">
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: exploreIntentColors[index] }} />
+                          <span className="min-w-0 flex-1 text-sm text-white/60">{intent.label}</span>
+                          <strong className="text-sm tabular-nums text-white/85">{intent.count}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mt-6 border-t border-white/10 pt-4 text-sm leading-6 text-white/45">
+                    当前最多的是 <strong className="font-semibold text-white/80">{exploreIntentSummary[0]?.label ?? '开放讨论'}</strong>，榜单会随新问题重新聚合。
                   </div>
                 </div>
               </div>

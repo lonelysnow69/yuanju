@@ -1,4 +1,4 @@
-import { CSSProperties, FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, FormEvent, WheelEvent as ReactWheelEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BrainCircuit,
   Check,
@@ -34,7 +34,8 @@ import {
   renameKeywordTree,
   saveKeywordTrees,
   saveVisitedKeywordNodeIds,
-  setSubtreeVisibility
+  setSubtreeVisibility,
+  zoomKeywordTreeAtPoint
 } from '@/lib/keywordExplore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -141,6 +142,8 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
   const treeContentRef = useRef<HTMLDivElement>(null);
   const [treeCanvasWidth, setTreeCanvasWidth] = useState(() => Math.max(320, Math.min(920, window.innerWidth - 48)));
   const [treeScale, setTreeScale] = useState(1);
+  const [treeZoom, setTreeZoom] = useState(1);
+  const [treeOffset, setTreeOffset] = useState({ x: 0, y: 0 });
 
   const activeTree = trees.find(tree => tree.id === activeTreeId) ?? trees[0];
   const activePath = useMemo(() => activeTree ? (findNodePath(activeTree.root, activeNodeId) ?? [activeTree.root]) : [], [activeNodeId, activeTree]);
@@ -215,7 +218,9 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
 
     const updateScale = () => {
       const next = keywordTreeFitScale(content.scrollWidth, content.scrollHeight, viewport.clientWidth, viewport.clientHeight);
-      setTreeScale(current => Math.abs(current - next) < .001 ? current : next);
+      setTreeScale(next);
+      setTreeZoom(1);
+      setTreeOffset({ x: Math.max(0, (viewport.clientWidth - content.scrollWidth * next) / 2), y: 0 });
     };
     const frame = window.requestAnimationFrame(updateScale);
     if (typeof ResizeObserver === 'undefined') {
@@ -233,6 +238,31 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
       observer.disconnect();
     };
   }, [activeTree, hideUnusedNodes, revealedUnusedParents, sidebarOpen, levelFontSizes]);
+
+  function zoomTree(event: ReactWheelEvent<HTMLDivElement>) {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const viewport = treeViewportRef.current;
+    if (!viewport) return;
+    const bounds = viewport.getBoundingClientRect();
+    const pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    const factor = Math.exp(-event.deltaY * .0025);
+    const nextZoom = Math.min(4, Math.max(.5, treeZoom * factor));
+    const currentScale = treeScale * treeZoom;
+    const nextScale = treeScale * nextZoom;
+    setTreeOffset(current => zoomKeywordTreeAtPoint(current, currentScale, nextScale, pointer));
+    setTreeZoom(nextZoom);
+  }
+
+  function resetTreeZoom() {
+    const viewport = treeViewportRef.current;
+    const content = treeContentRef.current;
+    if (!viewport || !content) return;
+    const next = keywordTreeFitScale(content.scrollWidth, content.scrollHeight, viewport.clientWidth, viewport.clientHeight);
+    setTreeScale(next);
+    setTreeZoom(1);
+    setTreeOffset({ x: Math.max(0, (viewport.clientWidth - content.scrollWidth * next) / 2), y: 0 });
+  }
 
   useEffect(() => {
     if (!activeTree) {
@@ -396,8 +426,11 @@ export function KeywordExplorer({ cases }: KeywordExplorerProps) {
                     {hideUnusedNodes ? '显示全部节点' : '隐藏未用节点'}
                   </Button>
                 </div>
-                <div ref={treeViewportRef} className="absolute inset-x-4 bottom-4 top-[4.75rem] flex items-start justify-center overflow-hidden sm:inset-x-6 sm:bottom-6 sm:top-[5.25rem]" data-testid="keyword-tree-viewport">
-                  <div ref={treeContentRef} className={cn('keyword-tree keyword-tree-fit-stage', hideUnusedNodes && 'keyword-tree-filtered')} style={{ '--keyword-tree-scale': treeScale } as CSSProperties} data-testid="keyword-tree-fit-stage" data-tree-scale={treeScale.toFixed(3)}>
+                <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-4 z-50 rounded-xl border border-slate-200/80 bg-white/90 text-xs shadow-sm backdrop-blur sm:right-6 sm:top-6" onClick={resetTreeZoom} aria-label="重置树缩放" title="Ctrl/⌘ + 滚轮缩放">
+                  {Math.round(treeZoom * 100)}%
+                </Button>
+                <div ref={treeViewportRef} className="absolute inset-x-4 bottom-4 top-[4.75rem] overflow-hidden sm:inset-x-6 sm:bottom-6 sm:top-[5.25rem]" data-testid="keyword-tree-viewport" onWheel={zoomTree} tabIndex={0} aria-label="关键词树画布，按住 Ctrl 或 Command 并滚动鼠标滚轮缩放">
+                  <div ref={treeContentRef} className={cn('keyword-tree keyword-tree-fit-stage', hideUnusedNodes && 'keyword-tree-filtered')} style={{ '--keyword-tree-scale': treeScale * treeZoom, '--keyword-tree-x': `${treeOffset.x}px`, '--keyword-tree-y': `${treeOffset.y}px` } as CSSProperties} data-testid="keyword-tree-fit-stage" data-tree-scale={(treeScale * treeZoom).toFixed(3)} data-tree-zoom={treeZoom.toFixed(3)}>
                     <ul><KeywordTreeNodeView node={activeTree.root} depth={0} activeId={activeNode?.id || ''} visitedNodeIds={visitedNodeIds} hideUnusedNodes={hideUnusedNodes} revealedUnusedParents={revealedUnusedParents} levelFontSizes={levelFontSizes} onActivate={node => setActiveNodeId(node.id)} onVisit={visitNode} onDeleteSubtree={removeSubtree} onGenerate={node => updateActiveTree(tree => addRecommendedChildren(tree, node.id))} onSetVisibility={(node, visible) => updateActiveTree(tree => setSubtreeVisibility(tree, node.id, visible))} onRevealUnusedChildren={revealUnusedChildren} onHideChildren={hideChildren} /></ul>
                   </div>
                 </div>

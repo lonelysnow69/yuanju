@@ -166,6 +166,15 @@ export function keywordTreeFitScale(contentWidth: number, contentHeight: number,
   return Math.min(1, Math.round(Math.min(frameWidth / contentWidth, frameHeight / contentHeight) * 1000) / 1000);
 }
 
+export function zoomKeywordTreeAtPoint(offset: { x: number; y: number }, currentScale: number, nextScale: number, pointer: { x: number; y: number }) {
+  if (currentScale <= 0 || nextScale <= 0) return offset;
+  const ratio = nextScale / currentScale;
+  return {
+    x: pointer.x - (pointer.x - offset.x) * ratio,
+    y: pointer.y - (pointer.y - offset.y) * ratio
+  };
+}
+
 export function renameKeywordTree(tree: KeywordTree, name: string, now = new Date().toISOString()) {
   const clean = name.trim();
   return clean ? { ...tree, name: clean, updatedAt: now } : tree;

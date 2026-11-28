@@ -21,6 +21,32 @@ export type ExploreData = {
   boards: ExploreBoard[];
 };
 
+export type ExploreIntentSummary = {
+  id: 'reason' | 'choice' | 'method' | 'judgement' | 'other';
+  label: string;
+  count: number;
+};
+
+const exploreIntents: Array<{ id: ExploreIntentSummary['id']; label: string; pattern: RegExp }> = [
+  { id: 'reason', label: '追问原因', pattern: /为什么|原因|怎么回事/ },
+  { id: 'choice', label: '比较选择', pattern: /选择|还是|哪个|哪种|该选/ },
+  { id: 'method', label: '寻找方法', pattern: /怎么|如何|怎样|哪些|方法|攻略/ },
+  { id: 'judgement', label: '判断真假', pattern: /吗|是否|是不是|真的|能不能|会不会|适合/ }
+];
+
+export function summarizeExploreIntents(items: ExploreItem[]): ExploreIntentSummary[] {
+  const counts = new Map<ExploreIntentSummary['id'], number>();
+  items.forEach(item => {
+    const intent = exploreIntents.find(candidate => candidate.pattern.test(item.question));
+    const id = intent?.id ?? 'other';
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  });
+  return [
+    ...exploreIntents.map(intent => ({ id: intent.id, label: intent.label, count: counts.get(intent.id) ?? 0 })),
+    { id: 'other' as const, label: '开放讨论', count: counts.get('other') ?? 0 }
+  ].sort((left, right) => right.count - left.count).slice(0, 4);
+}
+
 function ranked(items: typeof exploreSeed.questions, categoryLabels: Map<string, string>): ExploreItem[] {
   return [...items]
     .sort((left, right) => left.seedOrder - right.seedOrder)

@@ -33,6 +33,12 @@ function asCount(value) {
   return Number.isFinite(number) ? Math.trunc(number) : 0;
 }
 
+function asOptionalCount(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, Math.trunc(number)) : null;
+}
+
 function asOptionalTimestamp(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? Math.trunc(number) : null;
@@ -66,6 +72,16 @@ function normalizeItem(raw) {
 
   item.commentCount = asCount(raw.CommentCount);
   item.voteUpCount = asCount(raw.VoteUpCount);
+  // zhihu_search 当前文档不提供收藏数和分享数。保留可选字段兼容未来响应，
+  // 但缺失时必须是 null，不能把“未提供”误写成 0。
+  item.favoriteCount = asOptionalCount(raw.FavoriteCount);
+  item.shareCount = asOptionalCount(raw.ShareCount);
+  item.feedbackAvailability = {
+    comments: Object.hasOwn(raw, 'CommentCount'),
+    votes: Object.hasOwn(raw, 'VoteUpCount'),
+    favorites: item.favoriteCount !== null,
+    shares: item.shareCount !== null
+  };
   item.authorAvatar = asOptionalString(raw.AuthorAvatar);
   item.authorBadge = asOptionalString(raw.AuthorBadge);
   item.authorBadgeText = asOptionalString(raw.AuthorBadgeText);

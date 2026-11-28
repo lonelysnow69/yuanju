@@ -9,6 +9,7 @@ const FIXTURE_MIN = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 
 
 const { normalizeSearchResponse, isSummaryOnly } = require(path.join(ROOT, 'server', 'zhihu', 'normalize.js'));
 const { buildSearchUrl, createZhihuProvider, normalizeCount, platformError } = require(path.join(ROOT, 'server', 'zhihu', 'provider.js'));
+const { analyzeSelectedComments, buildLiveMetrics, commentSentiment, feedbackBenchmarks } = require(path.join(ROOT, 'server', 'zhihu', 'feedback.js'));
 
 test('normalize keeps the documented Code / Message / Data shape', () => {
   const result = normalizeSearchResponse(FIXTURE_FULL);
@@ -38,7 +39,28 @@ test('normalize strips highlight tags and keeps optional metadata', () => {
   assert.equal(result.items[0].voteUpCount, 2);
   assert.equal(result.items[0].commentCount, 1);
   assert.equal(result.items[0].comments.length, 1);
+  assert.equal(result.items[0].favoriteCount, null);
+  assert.equal(result.items[0].shareCount, null);
+  assert.deepEqual(result.items[0].feedbackAvailability, { comments: true, votes: true, favorites: false, shares: false });
   assert.equal(result.items[1].authorBadgeText, '已认证机构号');
+});
+
+test('feedback analysis uses selected comments and never invents unavailable counters', () => {
+  assert.equal(commentSentiment('这个回答很严谨，也很有用'), 'positive');
+  assert.equal(commentSentiment('结论片面而且可能误导'), 'negative');
+  assert.equal(commentSentiment('补充一个使用场景'), 'neutral');
+  assert.deepEqual(analyzeSelectedComments([
+    { content: '很专业，支持' },
+    { content: '这个说法不准确' },
+    { content: '补充案例' }
+  ]), { positive: 1, negative: 1, neutral: 1 });
+
+  const item = normalizeSearchResponse(FIXTURE_FULL).items[0];
+  const metrics = buildLiveMetrics(item, feedbackBenchmarks([item]));
+  assert.equal(metrics.credibility.factorMeta.favorites.label, '赞同认可');
+  assert.match(metrics.credibility.factorMeta.favorites.rawLabel, /2 个赞同/);
+  assert.equal(metrics.credibility.factorMeta.shares.available, false);
+  assert.match(metrics.credibility.factorMeta.shares.rawLabel, /未提供分享数/);
 });
 
 test('normalize tolerates missing optional fields and drops malformed items', () => {
@@ -221,7 +243,10 @@ test('GET /api/brief turns Zhihu search results into a traceable online brief', 
   assert.equal(response.body.data.sources.length, 2);
   assert.equal(response.body.data.claims[0].status, 'SUMMARY');
   assert.match(response.body.data.claims[0].context, /不是回答全文/);
-  assert.equal(Object.hasOwn(response.body.data.claims[0], 'metrics'), false);
+  assert.equal(response.body.data.claims[0].metrics.credibility.mode, 'ZHIHU_AI');
+  assert.equal(response.body.data.claims[0].metrics.credibility.signals.favorites, 2);
+  assert.equal(response.body.data.claims[0].metrics.credibility.signals.shares, null);
+  assert.equal(response.body.data.claims[0].metrics.credibility.factorMeta.shares.available, false);
   assert.match(response.body.data.sources[0].url, /^https:\/\//);
 });
 

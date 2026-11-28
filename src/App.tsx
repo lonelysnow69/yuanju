@@ -155,12 +155,19 @@ function MetricGauge({ label, score, level, basis, tone, factors }: { label: str
           </div>
           <div className="grid grid-cols-2 gap-2" aria-label="可信度加权明细">
             {factors.map(factor => (
-              <div key={factor.key} className="rounded-xl border border-white/70 bg-white/60 px-2.5 py-2">
-                <span className="block whitespace-nowrap text-xs font-medium text-slate-500">{factor.label} {Math.round(factor.weight * 100)}%</span>
-                <div className="mt-1 flex items-baseline justify-between gap-2 tabular-nums">
-                  <strong className="text-sm text-slate-900">{factor.score}分</strong>
-                  <span className="text-xs text-slate-500">贡献 {factor.contribution}</span>
-                </div>
+              <div key={factor.key} className={cn('rounded-xl border border-white/70 px-2.5 py-2', factor.available ? 'bg-white/60' : 'bg-slate-300/45')}>
+                <span className="block whitespace-nowrap text-xs font-medium text-slate-500">
+                  {factor.label} {factor.available ? `${Math.round(factor.weight * 100)}%` : '暂不可用'}
+                </span>
+                {factor.available ? (
+                  <div className="mt-1 flex items-baseline justify-between gap-2 tabular-nums">
+                    <strong className="text-sm text-slate-900">{factor.score}分</strong>
+                    <span className="text-xs text-slate-500">贡献 {factor.contribution}</span>
+                  </div>
+                ) : (
+                  <strong className="mt-1 block text-sm text-slate-500">暂无官方数据</strong>
+                )}
+                {factor.rawLabel && <span className="mt-1 block text-[11px] leading-4 text-slate-500">{factor.rawLabel}</span>}
               </div>
             ))}
           </div>

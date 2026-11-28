@@ -20,24 +20,33 @@ export type ClaimMetricInput = {
   mode?: 'DEMO' | 'ZHIHU_AI';
   factors?: Partial<CredibilityFactors>;
   signals?: CredibilitySignals;
+  factorMeta?: Partial<Record<CredibilityFactorKey, CredibilityFactorMeta>>;
 };
 export type CredibilityFactorKey = 'ai' | 'comments' | 'favorites' | 'shares';
 export type CredibilityFactors = Record<CredibilityFactorKey, number>;
+export type CredibilityFactorMeta = {
+  label?: string;
+  available?: boolean;
+  rawLabel?: string;
+};
 export type CredibilitySignals = {
   aiScore: number;
   positiveComments: number;
   negativeComments: number;
   favorites: number;
-  shares: number;
+  shares: number | null;
   favoriteBenchmark: number;
-  shareBenchmark: number;
+  shareBenchmark: number | null;
 };
 export type ResolvedCredibilityFactor = {
   key: CredibilityFactorKey;
   label: string;
   score: number;
+  baseWeight: number;
   weight: number;
   contribution: number;
+  available: boolean;
+  rawLabel?: string;
 };
 export type BriefClaim = {
   id: string;
@@ -149,7 +158,7 @@ export function factorsFromCredibilitySignals(signals: CredibilitySignals): Cred
     ai: clampScore(signals.aiScore),
     comments: scoreCommentFeedback(signals.positiveComments, signals.negativeComments),
     favorites: scoreEngagementCount(signals.favorites, signals.favoriteBenchmark),
-    shares: scoreEngagementCount(signals.shares, signals.shareBenchmark)
+    shares: scoreEngagementCount(signals.shares ?? 0, signals.shareBenchmark ?? 1)
   };
 }
 
@@ -175,14 +184,24 @@ export function resolveClaimMetrics(claim: BriefClaim) {
   const fallbackFit = defaults.fit + stableVariation(claim.id, 0);
   const fitScore = clampScore(claim.metrics?.fit?.score ?? fallbackFit);
   const credibilityFactors = resolveCredibilityFactors(claim, claim.metrics?.credibility?.score);
-  const credibilityScore = calculateCredibility(credibilityFactors);
-  const resolvedFactors = (Object.keys(CREDIBILITY_WEIGHTS) as CredibilityFactorKey[]).map(key => ({
-    key,
-    label: credibilityFactorLabels[key],
-    score: credibilityFactors[key],
-    weight: CREDIBILITY_WEIGHTS[key],
-    contribution: Math.round(credibilityFactors[key] * CREDIBILITY_WEIGHTS[key] * 10) / 10
-  }));
+  const factorMeta = claim.metrics?.credibility?.factorMeta;
+  const keys = Object.keys(CREDIBILITY_WEIGHTS) as CredibilityFactorKey[];
+  const availableWeight = keys.reduce((total, key) => total + (factorMeta?.[key]?.available === false ? 0 : CREDIBILITY_WEIGHTS[key]), 0);
+  const resolvedFactors = keys.map(key => {
+    const available = factorMeta?.[key]?.available !== false;
+    const weight = available && availableWeight > 0 ? CREDIBILITY_WEIGHTS[key] / availableWeight : 0;
+    return {
+      key,
+      label: factorMeta?.[key]?.label ?? credibilityFactorLabels[key],
+      score: credibilityFactors[key],
+      baseWeight: CREDIBILITY_WEIGHTS[key],
+      weight,
+      contribution: Math.round(credibilityFactors[key] * weight * 10) / 10,
+      available,
+      rawLabel: factorMeta?.[key]?.rawLabel
+    };
+  });
+  const credibilityScore = clampScore(resolvedFactors.reduce((total, factor) => total + factor.contribution, 0));
 
   return {
     fit: {

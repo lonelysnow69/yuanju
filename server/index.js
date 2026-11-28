@@ -6,6 +6,7 @@ const os = require('node:os');
 const { URL } = require('node:url');
 const { createExploreStore } = require('./explore');
 const { createZhihuProvider } = require('./zhihu/provider');
+const { buildLiveMetrics, feedbackBenchmarks } = require('./zhihu/feedback');
 
 
 const ROOT = path.resolve(__dirname, '..');
@@ -169,6 +170,7 @@ function buildOnlineBrief(question, searchResult) {
   const retrievedAt = new Date();
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(retrievedAt);
   const version = `知乎在线搜索 · ${date}`;
+  const benchmarks = feedbackBenchmarks(searchResult.items);
   const sources = searchResult.items.map((item, index) => ({
     id: `zhihu-${stableId(item.contentId || item.url || index)}`,
     author: item.authorName || '知乎用户',
@@ -199,7 +201,8 @@ function buildOnlineBrief(question, searchResult) {
       quote: summary,
       context: '这是知乎开放平台返回的搜索摘要，不是回答全文，也不作为逐字引文。页面保留作者与原文链接，方便继续核对。',
       location: '知乎开放平台搜索结果摘要',
-      sourceVersion: version
+      sourceVersion: version,
+      metrics: buildLiveMetrics(item, benchmarks)
     };
   });
 

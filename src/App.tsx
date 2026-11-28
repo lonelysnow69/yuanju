@@ -86,7 +86,12 @@ const caseThemes: Record<string, { base: string; panel: string; accent: string; 
   'safe-listening': { base: '#17233c', panel: '#223253', accent: '#60a5fa', glow: 'rgba(96,165,250,.32)' }
 };
 
-const recentSearchTheme = { base: '#231d3b', panel: '#332b50', accent: '#c4b5fd', glow: 'rgba(167,139,250,.32)' };
+const deckThemes = [
+  caseThemes['lens-selection'],
+  caseThemes['battery-charging'],
+  caseThemes['caffeine-sleep'],
+  caseThemes['safe-listening']
+];
 
 const caseIcons = {
   'lens-selection': Telescope,
@@ -191,6 +196,7 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
     const front = items.find(item => item.id === frontId);
     return front ? [front, ...items.filter(item => item.id !== frontId)] : items;
   }, [frontId, items]);
+  const themeSlotById = useMemo(() => new Map(items.map((item, index) => [item.id, index % deckThemes.length])), [items]);
 
   function transformFor(index: number) {
     if (!expanded) {
@@ -213,7 +219,8 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
       data-testid="case-deck"
     >
       {orderedItems.map((item, index) => {
-        const theme = item.brief ? caseThemes[item.brief.id] : recentSearchTheme;
+        const themeSlot = themeSlotById.get(item.id) ?? 0;
+        const theme = deckThemes[themeSlot];
         const Icon = item.brief ? (caseIcons[item.brief.id as keyof typeof caseIcons] ?? BookOpenText) : Search;
         const rows = item.brief
           ? item.brief.claims.slice(0, 3).map(claim => ({ id: claim.id, title: claim.title, status: claim.status }))
@@ -255,6 +262,7 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
             }}
             aria-label={`打开案例：${item.question}`}
             aria-pressed={item.id === frontId}
+            data-theme-slot={themeSlot}
           >
             <div className="absolute -right-16 -top-16 h-44 w-44 rounded-full blur-3xl" style={{ background: theme.glow }} />
             <div className="relative flex h-full flex-col">

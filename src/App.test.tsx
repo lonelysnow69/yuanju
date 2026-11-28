@@ -57,6 +57,30 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: '咖啡与睡眠简报' })).toBeInTheDocument();
   });
 
+  it('keeps every card color distinct and stable while cards move to the front', () => {
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify([
+      { id: 'recent:one', question: '第一个最近搜索', searchedAt: '2026-11-28T06:00:00.000Z', caseId: null },
+      { id: 'recent:two', question: '第二个最近搜索', searchedAt: '2026-11-28T06:01:00.000Z', caseId: null },
+      { id: 'recent:three', question: '第三个最近搜索', searchedAt: '2026-11-28T06:02:00.000Z', caseId: null },
+      { id: 'recent:four', question: '第四个最近搜索', searchedAt: '2026-11-28T06:03:00.000Z', caseId: null }
+    ]));
+    renderApp();
+
+    const cards = screen.getAllByRole('button', { name: /打开案例：/ });
+    expect(new Set(cards.map(card => card.getAttribute('data-theme-slot'))).size).toBe(4);
+    expect(new Set(cards.map(card => card.style.background)).size).toBe(4);
+
+    const target = screen.getByRole('button', { name: '打开案例：第三个最近搜索' });
+    const originalTheme = target.getAttribute('data-theme-slot');
+    const originalColor = target.style.background;
+    fireEvent.click(target);
+
+    const movedTarget = screen.getByRole('button', { name: '打开案例：第三个最近搜索' });
+    expect(movedTarget).toHaveAttribute('aria-pressed', 'true');
+    expect(movedTarget).toHaveAttribute('data-theme-slot', originalTheme);
+    expect(movedTarget.style.background).toBe(originalColor);
+  });
+
   it('shows a fifteen-item exploration board with category boards', async () => {
     renderApp();
     fireEvent.click(screen.getByRole('button', { name: '热门探索' }));

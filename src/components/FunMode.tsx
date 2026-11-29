@@ -134,7 +134,7 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
       <div className="fun-search-stage">
         <div className="fun-search-tower-wrap">
           <span className="fun-vertical-seal">问<br />道<br />藏<br />经<br />塔</span>
-          <Pagoda3D levels={7} autoRotate={active || towerSeeking || loading} rotation={{ x: -4, y: -18 }} className="fun-search-pagoda" ariaLabel="七层问道塔三维模型" />
+          <Pagoda3D levels={7} autoRotate={active || towerSeeking || loading} rotation={{ x: -2, y: 0 }} className="fun-search-pagoda" ariaLabel="七层问道塔三维模型" />
         </div>
         <Cultivator question={question.trim()} />
         <TowerKeeper enabled={aiSummaryEnabled} question={question} onToggle={onToggleAi} onOpen={onOpenAssistant} />

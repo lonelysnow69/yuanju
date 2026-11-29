@@ -825,7 +825,7 @@
 
 /* 真正的 WebGL 宝塔：实体塔身、屋檐、翘角、立柱与窗格均由三维几何生成 */
 .pagoda-3d { position:relative;width:100%;height:100%;min-width:1px;min-height:1px;overflow:visible;isolation:isolate; }
-.pagoda-3d-canvas { position:absolute;z-index:2;inset:0;width:100%!important;height:100%!important;display:block;pointer-events:none;filter:drop-shadow(0 30px 24px rgba(0,0,0,.42)); }
+.pagoda-3d-canvas { position:absolute;z-index:2;inset:0;width:100%!important;height:100%!important;display:block;pointer-events:none;filter:drop-shadow(0 0 12px rgba(255,224,146,.34)) drop-shadow(0 0 28px rgba(255,169,52,.2)) drop-shadow(0 30px 24px rgba(0,0,0,.42)); }
 .pagoda-3d-fallback { position:absolute;z-index:1;left:50%;bottom:5%;width:38%;height:68%;transform:translateX(-50%);filter:drop-shadow(0 18px 18px rgba(0,0,0,.45)); }
 .pagoda-3d-fallback i { position:absolute;left:50%;bottom:calc(var(--fallback-index,0) * 25%);width:100%;height:28%;transform:translateX(-50%);border:2px solid #d89b35;background:linear-gradient(#c98627 0 12%,#0b5960 13% 72%,#e0aa43 73%);clip-path:polygon(8% 0,92% 0,100% 24%,88% 20%,84% 100%,16% 100%,12% 20%,0 24%); }
 .pagoda-3d-fallback i:nth-child(1){--fallback-index:0}.pagoda-3d-fallback i:nth-child(2){--fallback-index:1;width:82%}.pagoda-3d-fallback i:nth-child(3){--fallback-index:2;width:66%}
@@ -835,7 +835,7 @@
 
 /* 寻脉页直接旋转 WebGL 模型，外层画布不再做平面 rotateY */
 .fun-scene-ring { transform:none!important;perspective:none; }
-.fun-active-path-tower { top:0;width:33rem;height:44rem; }
+.fun-active-path-tower { top:-1.25rem;width:min(31rem,42vw);height:min(60vh,38rem); }
 .fun-dimensional-tower { --storey-height:4.3rem;--tower-width:24rem;width:100%;height:100%;display:block;filter:none;transform-style:flat; }
 .fun-dimensional-tower>.pagoda-3d { position:absolute;z-index:2;inset:-2% -8% -1%;width:116%;height:103%; }
 .fun-dimensional-name { z-index:12;bottom:auto;top:2%;font-size:1rem;pointer-events:none; }
@@ -854,8 +854,8 @@
 .fun-history-tower-name { bottom:calc(100% - .2rem); }
 
 @media (max-width:1100px) {
-  .fun-active-path-tower{width:29rem;height:41rem}.fun-dimensional-tower{--storey-height:3.9rem}.fun-dimensional-storeys{bottom:15%}
+  .fun-active-path-tower{width:min(28rem,48vw);height:min(58vh,36rem)}.fun-dimensional-tower{--storey-height:3.9rem}.fun-dimensional-storeys{bottom:15%}
 }
 @media (max-width:760px) {
-  .fun-search-pagoda{inset:-2% -10%}.fun-active-path-tower{width:25rem;height:36rem}.fun-dimensional-tower{--storey-height:3.35rem}.fun-dimensional-storeys{bottom:16%}
+  .fun-search-pagoda{inset:-2% -10%}.fun-active-path-tower{width:min(24rem,90vw);height:min(54vh,32rem)}.fun-dimensional-tower{--storey-height:3.35rem}.fun-dimensional-storeys{bottom:16%}
 }

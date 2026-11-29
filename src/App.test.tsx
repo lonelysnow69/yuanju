@@ -47,6 +47,7 @@ describe('App', () => {
     expect(screen.getByAltText('守塔老人')).toBeInTheDocument();
     const fixedSearchTower = screen.getByRole('img', { name: '七层问道塔三维模型' });
     expect(fixedSearchTower).toHaveAttribute('data-levels', '7');
+    expect(fixedSearchTower).toHaveAttribute('data-detail-tier', 'cinematic');
     expect(fixedSearchTower).toHaveClass('pagoda-3d');
     const questionInput = screen.getByRole('textbox', { name: '输入问题' });
     fireEvent.focus(questionInput);

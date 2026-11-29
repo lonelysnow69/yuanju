@@ -14,6 +14,7 @@ import {
   keywordTreeFitScale,
   loadKeywordTrees,
   loadVisitedKeywordNodeIds,
+  recommendKeywords,
   relatedPostsForPath,
   saveKeywordTrees,
   saveVisitedKeywordNodeIds,
@@ -36,6 +37,49 @@ describe('keyword exploration trees', () => {
     const customized = addCustomChild(expanded, child.id, '雨天拍摄');
     const path = findNodePath(customized.root, child.id);
     expect(path?.at(-1)?.children.some(node => node.label === '雨天拍摄')).toBe(true);
+  });
+
+  it('generates semantic child terms without repeating the parent label', () => {
+    const tree = createKeywordTree('护理');
+    expect(tree.root.children.map(node => node.label)).toEqual(['基础步骤', '用品选择', '日常频率', '风险信号', '特殊需求']);
+    expect(recommendKeywords('护理方法')).toEqual(['基础步骤', '用品选择', '日常频率', '风险信号', '特殊需求']);
+
+    const steps = tree.root.children[0];
+    const expanded = addRecommendedChildren(tree, steps.id);
+    const path = findNodePath(expanded.root, steps.id) || [];
+    const descendants = path.at(-1)?.children || [];
+    expect(descendants).toHaveLength(5);
+    expect(descendants.every(node => !node.label.includes('护理') && !node.label.includes('基础步骤'))).toBe(true);
+  });
+
+  it('cleans mechanically prefixed labels from previously saved trees', () => {
+    const stored = createKeywordTree('护理');
+    stored.root.children = [{
+      id: 'legacy-method',
+      label: '护理方法',
+      origin: 'recommended',
+      childrenHidden: false,
+      children: [{
+        id: 'legacy-scene',
+        label: '护理方法场景',
+        origin: 'recommended',
+        childrenHidden: false,
+        children: [{ id: 'legacy-risk', label: '护理方法场景误区', origin: 'recommended', childrenHidden: false, children: [] }]
+      }]
+    }];
+    window.localStorage.setItem(KEYWORD_TREES_KEY, JSON.stringify([stored]));
+
+    const restored = loadKeywordTrees()[0];
+    expect(restored.root.children[0].label).toBe('方法');
+    expect(restored.root.children[0].children[0].label).toBe('场景');
+    expect(restored.root.children[0].children[0].children[0].label).toBe('误区');
+  });
+
+  it('ignores malformed saved trees while restoring valid keyword trees', () => {
+    const stored = createKeywordTree('护理');
+    window.localStorage.setItem(KEYWORD_TREES_KEY, JSON.stringify([null, { name: '损坏数据' }, stored]));
+
+    expect(loadKeywordTrees()).toEqual([expect.objectContaining({ name: '护理' })]);
   });
 
   it('persists trees and finds posts using the full ancestor path', () => {

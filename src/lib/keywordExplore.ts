@@ -53,6 +53,18 @@ const recommendationMap: Record<string, string[]> = {
   '降噪耳机': ['环境噪声', '播放音量', '听力风险', '降噪原理', '佩戴体验']
 };
 
+const recommendationRules: Array<{ pattern: RegExp; labels: string[] }> = [
+  { pattern: /护理|照护|保养/u, labels: ['基础步骤', '用品选择', '日常频率', '风险信号', '特殊需求'] },
+  { pattern: /方法|步骤|流程|操作/u, labels: ['准备工作', '操作顺序', '频率安排', '注意事项', '效果判断'] },
+  { pattern: /场景|环境|情境/u, labels: ['典型情境', '对象差异', '环境限制', '准备事项', '应对策略'] },
+  { pattern: /误区|风险|问题/u, labels: ['常见表现', '形成原因', '识别信号', '纠正策略', '专业建议'] },
+  { pattern: /原理|机制/u, labels: ['作用过程', '关键变量', '影响条件', '适用边界', '验证方式'] },
+  { pattern: /选择|对比|方案/u, labels: ['判断标准', '适用对象', '优缺点', '使用成本', '决策建议'] },
+  { pattern: /健康|睡眠|听力/u, labels: ['生理因素', '生活习惯', '环境影响', '个体差异', '异常信号'] }
+];
+
+const defaultRecommendations = ['核心原理', '适用条件', '实践步骤', '常见问题', '延伸方向'];
+
 function createId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -74,8 +86,7 @@ export function recommendKeywords(keyword: string) {
   if (exact) return exact;
   const matched = Object.entries(recommendationMap).find(([key]) => normalized(keyword).includes(normalized(key)) || normalized(key).includes(normalized(keyword)));
   if (matched) return matched[1];
-  const root = keyword.trim();
-  return [`${root}原理`, `${root}场景`, `${root}方法`, `${root}误区`, `${root}进阶`];
+  return recommendationRules.find(rule => rule.pattern.test(keyword.trim()))?.labels ?? defaultRecommendations;
 }
 
 function createNode(label: string, origin: KeywordNode['origin'] = 'recommended'): KeywordNode {
@@ -88,15 +99,47 @@ export function createKeywordTree(rootLabel: string, now = new Date().toISOStrin
   return { id: createId('tree'), name: root.label, root, createdAt: now, updatedAt: now };
 }
 
+function cleanLegacyGeneratedLabel(label: string, ancestors: string[], siblingIndex: number) {
+  const original = label.trim();
+  const parent = ancestors.at(-1);
+  const isKnownRecommendation = parent
+    ? recommendKeywords(parent).some(recommendation => normalized(recommendation) === normalized(original))
+    : true;
+  if (isKnownRecommendation) return original;
+
+  let clean = original;
+  ancestors.forEach(ancestor => {
+    const prefix = ancestor.trim();
+    while (prefix && clean.startsWith(prefix)) clean = clean.slice(prefix.length).trim();
+  });
+  return clean || `延伸方向 ${siblingIndex + 1}`;
+}
+
+function sanitizeStoredNode(node: KeywordNode, ancestors: string[] = [], siblingIndex = 0): KeywordNode {
+  const label = ancestors.length ? cleanLegacyGeneratedLabel(node.label, ancestors, siblingIndex) : node.label.trim();
+  const nextAncestors = [...ancestors, label];
+  return {
+    ...node,
+    label,
+    children: Array.isArray(node.children)
+      ? node.children.map((child, index) => sanitizeStoredNode(child, nextAncestors, index))
+      : []
+  };
+}
+
 function updateNode(node: KeywordNode, nodeId: string, updater: (node: KeywordNode) => KeywordNode): KeywordNode {
   if (node.id === nodeId) return updater(node);
   return { ...node, children: node.children.map(child => updateNode(child, nodeId, updater)) };
 }
 
 export function addRecommendedChildren(tree: KeywordTree, nodeId: string, now = new Date().toISOString()) {
+  const ancestorLabels = (findNodePath(tree.root, nodeId) || []).map(node => node.label);
+  const ancestorFingerprints = new Set(ancestorLabels.map(normalized));
   const root = updateNode(tree.root, nodeId, node => {
     const existing = new Set(node.children.map(child => normalized(child.label)));
-    const additions = recommendKeywords(node.label).filter(label => !existing.has(normalized(label))).map(label => createNode(label, 'recommended'));
+    const additions = recommendKeywords(node.label)
+      .filter(label => !existing.has(normalized(label)) && !ancestorFingerprints.has(normalized(label)))
+      .map(label => createNode(label, 'recommended'));
     return { ...node, children: [...node.children, ...additions] };
   });
   return { ...tree, root, updatedAt: now };
@@ -192,7 +235,11 @@ export function findNodePath(root: KeywordNode, nodeId: string): KeywordNode[] |
 export function loadKeywordTrees(): KeywordTree[] {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(KEYWORD_TREES_KEY) || '[]');
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed
+        .filter((tree): tree is KeywordTree => Boolean(tree?.root?.label))
+        .map(tree => ({ ...tree, root: sanitizeStoredNode(tree.root), name: String(tree.name || tree.root.label).trim() }))
+      : [];
   } catch {
     return [];
   }

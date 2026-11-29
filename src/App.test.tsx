@@ -412,6 +412,13 @@ describe('App', () => {
     fireEvent.click(within(relatedPanel).getByRole('button', { name: '添加自定义子词' }));
     expect(within(canvas).getByRole('button', { name: /手冲/ })).toBeInTheDocument();
 
+    const longKeyword = '不同对象的日常护理注意事项';
+    fireEvent.change(within(relatedPanel).getByRole('textbox', { name: '自定义子词' }), { target: { value: longKeyword } });
+    fireEvent.click(within(relatedPanel).getByRole('button', { name: '添加自定义子词' }));
+    const longKeywordLabel = within(within(canvas).getByRole('button', { name: new RegExp(longKeyword) })).getByText(longKeyword);
+    expect(window.getComputedStyle(longKeywordLabel).whiteSpace).toBe('normal');
+    expect(window.getComputedStyle(longKeywordLabel).textOverflow).toBe('clip');
+
     fireEvent.click(screen.getByRole('button', { name: '重命名探索树：咖啡' }));
     fireEvent.change(screen.getByRole('textbox', { name: '重命名探索树：咖啡' }), { target: { value: '咖啡知识图谱' } });
     fireEvent.click(screen.getByRole('button', { name: '保存探索树名称：咖啡' }));
@@ -522,7 +529,7 @@ describe('App', () => {
     const canvas = screen.getByTestId('keyword-tree-canvas');
     fireEvent.click(within(canvas).getByRole('button', { name: /旅行镜头/ }));
     fireEvent.click(within(canvas).getByRole('button', { name: /焦段覆盖/ }));
-    expect(within(canvas).getByRole('button', { name: /焦段覆盖原理/ })).toBeInTheDocument();
+    expect(within(canvas).getByRole('button', { name: /核心原理/ })).toBeInTheDocument();
 
     const toggle = within(canvas).getByTestId('unused-node-toggle');
     expect(toggle).toHaveTextContent('隐藏未用节点');
@@ -530,15 +537,15 @@ describe('App', () => {
     expect(toggle).toHaveTextContent('显示全部节点');
     expect(within(canvas).getAllByTestId('keyword-node')).toHaveLength(3);
     expect(within(canvas).queryByRole('button', { name: /城市漫步/ })).not.toBeInTheDocument();
-    expect(within(canvas).queryByRole('button', { name: /焦段覆盖原理/ })).not.toBeInTheDocument();
+    expect(within(canvas).queryByRole('button', { name: /核心原理/ })).not.toBeInTheDocument();
 
     const travelMenu = within(canvas).getByRole('menu', { name: '旅行镜头子树显示设置', hidden: true });
     fireEvent.click(within(travelMenu).getByRole('menuitem', { name: '展现子树', hidden: true }));
     expect(within(canvas).getByRole('button', { name: /镜头重量/ })).toBeInTheDocument();
-    expect(within(canvas).queryByRole('button', { name: /焦段覆盖原理/ })).not.toBeInTheDocument();
+    expect(within(canvas).queryByRole('button', { name: /核心原理/ })).not.toBeInTheDocument();
 
     const focalMenu = within(canvas).getByRole('menu', { name: '焦段覆盖子树显示设置', hidden: true });
     fireEvent.click(within(focalMenu).getByRole('menuitem', { name: '展现子树', hidden: true }));
-    expect(within(canvas).getByRole('button', { name: /焦段覆盖原理/ })).toBeInTheDocument();
+    expect(within(canvas).getByRole('button', { name: /核心原理/ })).toBeInTheDocument();
   });
 });

@@ -633,7 +633,7 @@ function App() {
             ))}
           </nav>
           </div>
-          <Button variant="ghost" size="sm" aria-label={`我的${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">我的</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
+          <Button variant="ghost" size="sm" aria-label={`道藏${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">道藏</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
         </div>
       </header>
 
@@ -936,7 +936,7 @@ function App() {
       <Sheet open={profileOpen} onOpenChange={setProfileOpen}>
         <SheetContent className="md:w-[36rem]">
           <div className="pr-12">
-            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-600 text-white"><UserRound className="h-5 w-5" /></span><div><SheetTitle>我的</SheetTitle><SheetDescription className="mt-0.5">记录真正属于你的探索。</SheetDescription></div></div>
+            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-600 text-white"><UserRound className="h-5 w-5" /></span><div><SheetTitle>我的道藏</SheetTitle><SheetDescription className="mt-0.5">收纳真正属于你的探索与典籍。</SheetDescription></div></div>
           </div>
 
           <Tabs value={profileTab} onValueChange={setProfileTab} className="mt-7">

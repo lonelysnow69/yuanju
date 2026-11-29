@@ -32,6 +32,9 @@ function AncientTower({ layers = 5, active = false, compact = false, className =
       <img className="fun-tower-slice slice-one" src={image} alt="" draggable={false} />
       <img className="fun-tower-slice slice-two" src={image} alt="" draggable={false} />
       <img className="fun-tower-slice slice-three" src={image} alt="" draggable={false} />
+      <div className="fun-tower-orbit-layers">
+        {Array.from({ length: count }).map((_, index) => <img key={index} src={image} alt="" draggable={false} style={{ '--tower-index': index, '--tower-count': count } as React.CSSProperties} />)}
+      </div>
       <div className="fun-tower-window-glow window-one" /><div className="fun-tower-window-glow window-two" /><div className="fun-tower-window-glow window-three" />
     </div>
   );
@@ -51,13 +54,14 @@ function Cultivator({ question }: { question: string }) {
   );
 }
 
-function TowerKeeper({ enabled, onToggle, onOpen }: { enabled: boolean; onToggle: () => void; onOpen: () => void }) {
+function TowerKeeper({ enabled, question, onToggle, onOpen }: { enabled: boolean; question: string; onToggle: () => void; onOpen: () => void }) {
   return (
     <div className="fun-keeper" aria-label="守塔老人">
+      {enabled && <div className="fun-keeper-speech" role="status">{question.trim() ? `此问我已记下：${question.trim().slice(0, 24)}${question.trim().length > 24 ? '…' : ''}` : '且把心中疑问写下，我会循典籍为你解惑。'}</div>}
       <img src={keeperImage} alt="守塔老人" draggable={false} />
       <button type="button" className="fun-keeper-orb" onClick={onOpen} aria-label="与守塔老人对话"><Bot /><span>与老人论道</span></button>
-      <button type="button" role="switch" aria-checked={enabled} className="fun-elder-switch" onClick={onToggle}>
-        <Sparkles /> 老人代答 <span>{enabled ? '启' : '止'}</span>
+      <button type="button" role="switch" aria-checked={enabled} aria-label="守塔人解惑" className="fun-elder-switch" onClick={onToggle}>
+        <Sparkles /> 守塔人解惑 <span>{enabled ? '启' : '止'}</span>
       </button>
     </div>
   );
@@ -82,6 +86,7 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
   const [scrollsOpen, setScrollsOpen] = useState(true);
   const [scrollsVisible, setScrollsVisible] = useState(true);
   const [scrollsReturning, setScrollsReturning] = useState(false);
+  const [towerSeeking, setTowerSeeking] = useState(false);
   const typingTimer = useRef<number | null>(null);
   const returnTimer = useRef<number | null>(null);
   const active = typing || loading;
@@ -92,6 +97,7 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
   }, []);
   useEffect(() => {
     if (!loading) {
+      setTowerSeeking(false);
       setScrollsVisible(true);
       setScrollsReturning(false);
       setScrollsOpen(true);
@@ -128,10 +134,10 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
       <div className="fun-search-stage">
         <div className="fun-search-tower-wrap">
           <span className="fun-vertical-seal">问<br />道<br />藏<br />经<br />塔</span>
-          <AncientTower layers={7} image={searchPagodaImage} active={active || (!scrollsOpen && brief.claims.length > 0)} />
+          <AncientTower layers={7} image={searchPagodaImage} active={active || towerSeeking || (!scrollsOpen && brief.claims.length > 0)} className={towerSeeking || loading ? 'fun-tower-seeking' : ''} />
         </div>
         <Cultivator question={question.trim()} />
-        <TowerKeeper enabled={aiSummaryEnabled} onToggle={onToggleAi} onOpen={onOpenAssistant} />
+        <TowerKeeper enabled={aiSummaryEnabled} question={question} onToggle={onToggleAi} onOpen={onOpenAssistant} />
 
         <div id="brief" className={cn('fun-scroll-flight', scrollsReturning && 'fun-scrolls-returning')} aria-label="典籍简报">
           <div className="fun-scroll-heading">
@@ -160,8 +166,8 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
         </div>
       </div>
 
-      <form className="fun-question-console" onSubmit={(event: FormEvent) => { event.preventDefault(); onGenerate(question); }}>
-        <div><span>问道</span><input value={question} onChange={event => changeQuestion(event.target.value)} placeholder="写下心中所问，藏经塔将为你寻卷" aria-label="输入问题" /></div>
+      <form className="fun-question-console" onSubmit={(event: FormEvent) => { event.preventDefault(); setTowerSeeking(true); onGenerate(question); }}>
+        <div><span>问道</span><input value={question} onFocus={() => setTowerSeeking(true)} onChange={event => changeQuestion(event.target.value)} placeholder="写下心中所问，藏经塔将为你寻卷" aria-label="输入问题" /></div>
         <button type="submit" disabled={loading}><WandSparkles />{loading ? stage : '启塔寻卷'}</button>
       </form>
 
@@ -171,6 +177,49 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
 
 function nodePath(root: KeywordNode, id: string) {
   return findNodePath(root, id) ?? [root];
+}
+
+function deepestConstructedPath(root: KeywordNode): KeywordNode[] {
+  let best = [root];
+  root.children.forEach(child => {
+    if (child.children.length === 0) return;
+    const candidate = [root, ...deepestConstructedPath(child)];
+    if (candidate.length > best.length) best = candidate;
+  });
+  return best;
+}
+
+function rememberedTreePath(tree: KeywordTree) {
+  const remembered = tree.activeNodeId ? findNodePath(tree.root, tree.activeNodeId) : null;
+  return remembered ?? deepestConstructedPath(tree.root);
+}
+
+type DimensionalTowerProps = {
+  path: KeywordNode[];
+  name: string;
+  activeNodeId?: string;
+  compact?: boolean;
+  onSelect?: (node: KeywordNode) => void;
+  onEnter?: (node: KeywordNode) => void;
+  onPointerDown?: (event: PointerEvent) => void;
+};
+
+function DimensionalTower({ path, name, activeNodeId, compact = false, onSelect, onEnter, onPointerDown }: DimensionalTowerProps) {
+  return (
+    <div className={cn('fun-dimensional-tower', compact && 'is-compact')} data-levels={path.length} style={{ '--path-count': path.length } as React.CSSProperties}>
+      <div className="fun-dimensional-name">{name}</div>
+      <div className="fun-dimensional-finial"><i /><i /><i /></div>
+      <div className="fun-dimensional-storeys">
+        {[...path].reverse().map((node, reverseIndex) => {
+          const style = { '--storey-order': reverseIndex, '--storey-depth': path.length - reverseIndex } as React.CSSProperties;
+          const faces = <><span className="fun-dimensional-roof roof-top" /><span className="fun-dimensional-roof roof-bottom" /><span className="fun-dimensional-face face-front"><strong>{node.label}</strong><i /></span><span className="fun-dimensional-face face-back"><strong>{node.label}</strong><i /></span><span className="fun-dimensional-face face-left"><i /></span><span className="fun-dimensional-face face-right"><i /></span></>;
+          if (compact) return <div key={node.id} className="fun-dimensional-storey" style={style}>{faces}</div>;
+          return <button key={node.id} type="button" className={cn('fun-dimensional-storey', node.id === activeNodeId && 'active')} style={style} onPointerDown={onPointerDown} onClick={event => { event.stopPropagation(); onSelect?.(node); }} onDoubleClick={event => { event.stopPropagation(); onEnter?.(node); }} aria-label={`第${path.length - reverseIndex}层：${node.label}，双击进入塔内`}>{faces}</button>;
+        })}
+      </div>
+      <div className="fun-dimensional-base"><i /></div>
+    </div>
+  );
 }
 
 type FunKeywordProps = { cases: PresetBrief[] };
@@ -213,18 +262,35 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
     setTrees(current => current.map(tree => tree.id === activeTree.id ? updater(tree) : tree));
   }
 
+  function rememberNode(nodeId: string) {
+    setActiveNodeId(nodeId);
+    updateActive(tree => ({ ...tree, activeNodeId: nodeId, updatedAt: new Date().toISOString() }));
+  }
+
+  function activateTree(tree: KeywordTree) {
+    const remembered = rememberedTreePath(tree);
+    setActiveTreeId(tree.id);
+    setActiveNodeId(remembered.at(-1)?.id || tree.root.id);
+    setTowerPosition({ x: 0, y: 0 });
+    setGrowing(true);
+    window.setTimeout(() => setGrowing(false), 950);
+  }
+
   function createTower(event: FormEvent) {
     event.preventDefault();
     if (!rootDraft.trim()) return;
     const next = createKeywordTree(rootDraft.trim());
     setTrees(current => [next, ...current]);
-    setActiveTreeId(next.id); setActiveNodeId(next.root.id); setRootDraft(''); setGrowing(true);
+    setActiveTreeId(next.id); setActiveNodeId(next.root.id); setRootDraft(''); setTowerPosition({ x: 0, y: 0 }); setGrowing(true);
     window.setTimeout(() => setGrowing(false), 1100);
   }
 
   function chooseNode(node: KeywordNode) {
     setActiveNodeId(node.id); setGrowing(true);
-    if (node.children.length === 0) updateActive(tree => addRecommendedChildren(tree, node.id));
+    updateActive(tree => {
+      const next = node.children.length === 0 ? addRecommendedChildren(tree, node.id) : tree;
+      return { ...next, activeNodeId: node.id };
+    });
     window.setTimeout(() => setGrowing(false), 1000);
   }
 
@@ -249,7 +315,7 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
 
   function pointerDown(event: PointerEvent, mode: 'scene' | 'tower') {
     drag.current = { mode, x: event.clientX, y: event.clientY };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
   }
   function pointerMove(event: PointerEvent) {
     if (!drag.current) return;
@@ -276,8 +342,8 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
 
       <div className="fun-tower-archive" aria-label="浮空塔群">
         {backgroundTrees.map((tree, index) => (
-          <button key={tree.id} type="button" className={cn('fun-background-tower', dissolvingId === tree.id && 'fun-tower-dissolve')} style={{ '--archive-index': index, '--archive-depth': `${1 - index * .11}` } as React.CSSProperties} onClick={() => { setActiveTreeId(tree.id); setActiveNodeId(tree.root.id); setGrowing(true); window.setTimeout(() => setGrowing(false), 950); }} aria-label={`移至前方：${tree.name}`}>
-            <AncientTower compact layers={Math.min(9, 2 + nodePath(tree.root, tree.root.id).length)} /><span>{tree.name}</span>
+          <button key={tree.id} type="button" className={cn('fun-background-tower', dissolvingId === tree.id && 'fun-tower-dissolve')} style={{ '--archive-index': index, '--archive-depth': `${1 - index * .11}` } as React.CSSProperties} onClick={() => activateTree(tree)} aria-label={`移至前方：${tree.name}`}>
+            <DimensionalTower compact path={rememberedTreePath(tree)} name={tree.name} /><span className="fun-history-tower-name">{tree.name}</span>
           </button>
         ))}
       </div>
@@ -287,23 +353,15 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
           <span className="fun-inspector-kicker">当前塔脉</span>
           {renaming ? <form onSubmit={event => { event.preventDefault(); updateActive(tree => renameKeywordTree(tree, nameDraft)); setRenaming(false); }}><input value={nameDraft} onChange={event => setNameDraft(event.target.value)} aria-label="修改塔名" autoFocus /><button>落印</button></form> : <h2>{activeTree.name}</h2>}
           <div className="fun-inspector-actions"><button type="button" onClick={() => { setNameDraft(activeTree.name); setRenaming(true); }}><Edit3 />改塔名</button><button type="button" onClick={() => deleteTower(activeTree)}><Trash2 />散塔</button></div>
-          <ol>{path.map((node, index) => <li key={node.id}><button type="button" className={node.id === activeNode?.id ? 'active' : ''} onClick={() => setActiveNodeId(node.id)}><span>{index + 1}</span>{node.label}</button></li>)}</ol>
+          <ol>{path.map((node, index) => <li key={node.id}><button type="button" className={node.id === activeNode?.id ? 'active' : ''} onClick={() => rememberNode(node.id)}><span>{index + 1}</span>{node.label}</button></li>)}</ol>
         </aside>
 
         <div className="fun-tower-canvas" onPointerDown={event => pointerDown(event, 'scene')} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="可拖拽观察的宝塔画布">
           <div className="fun-scene-ring" style={{ transform: `rotateX(${sceneRotation.x}deg) rotateY(${sceneRotation.y}deg)` }}>
-            <div className={cn('fun-active-path-tower', growing && 'fun-tower-growing', dissolvingId === activeTree.id && 'fun-tower-dissolve')} style={{ transform: `translate3d(${towerPosition.x}px,${towerPosition.y}px,0)`, '--path-count': path.length } as React.CSSProperties} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }}>
-              <div className="fun-tower-name">{activeTree.name}</div>
-              <img className="fun-path-tower-art fun-path-tower-body-art" src={pagodaImage} alt="" draggable={false} />
-              <img className="fun-path-tower-art fun-path-tower-top-art" src={pagodaImage} alt="" draggable={false} />
+            <div className={cn('fun-active-path-tower', growing && 'fun-tower-growing', dissolvingId === activeTree.id && 'fun-tower-dissolve')} data-x={Math.round(towerPosition.x)} data-y={Math.round(towerPosition.y)} style={{ transform: `translate3d(${towerPosition.x}px,${towerPosition.y}px,0)`, '--path-count': path.length } as React.CSSProperties} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }}>
+              <DimensionalTower path={path} name={activeTree.name} activeNodeId={activeNode?.id} onSelect={node => rememberNode(node.id)} onEnter={node => setChamberNodeId(node.id)} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }} />
               {growing && <ParticleField mode="gather" />}
               {dissolvingId === activeTree.id && <ParticleField mode="scatter" />}
-              <div className="fun-path-hotspots">
-              {[...path].reverse().map((node, reverseIndex) => {
-                const index = path.length - 1 - reverseIndex;
-                return <button key={node.id} type="button" className={cn('fun-path-storey', node.id === activeNode?.id && 'active')} style={{ '--path-depth': path.length - index, '--path-order': reverseIndex } as React.CSSProperties} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); setActiveNodeId(node.id); }} onDoubleClick={event => { event.stopPropagation(); setChamberNodeId(node.id); }} aria-label={`第${index + 1}层：${node.label}，双击进入塔内`}><strong>{node.label}</strong></button>;
-              })}
-              </div>
             </div>
           </div>
           <div className="fun-canvas-help">拖动空白处环视 · 拖动塔身移塔 · 双击塔层入内</div>
@@ -349,7 +407,7 @@ export function FunExploreScene({ data, board, onSelectBoard, onQuestion }: FunE
           <div className="fun-nine-hotspots">{items.map((item, index) => <button key={item.id} type="button" className="fun-nine-storey" style={{ '--rank-index': index } as React.CSSProperties} onClick={() => onQuestion(item.question)} aria-label={`第${index + 1}问：${item.question}`}><strong>{String(index + 1).padStart(2, '0')}</strong></button>)}</div>
         </div>
         <svg className="fun-ranking-rays" viewBox="0 0 1400 820" preserveAspectRatio="none" aria-hidden="true">{items.map((_, index) => <line key={index} x1="350" y1={132 + index * 65} x2="742" y2={72 + index * 84} style={{ '--rank-index': index } as React.CSSProperties} />)}</svg>
-        <ol className="fun-ranking-list">{items.map((item, index) => <li key={item.id}><button type="button" onClick={() => onQuestion(item.question)}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{item.question}</strong><small>{item.categoryLabel}</small></div><ChevronRight /></button></li>)}</ol>
+        <ol className="fun-ranking-list">{items.map((item, index) => <li key={item.id} style={{ '--rank-index': index } as React.CSSProperties}><button type="button" onClick={() => onQuestion(item.question)}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{item.question}</strong><small>{item.categoryLabel}</small></div><ChevronRight /></button></li>)}</ol>
       </div>
     </section>
   );

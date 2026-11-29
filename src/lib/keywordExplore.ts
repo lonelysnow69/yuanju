@@ -15,6 +15,7 @@ export type KeywordTree = {
   id: string;
   name: string;
   root: KeywordNode;
+  activeNodeId?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -96,7 +97,7 @@ function createNode(label: string, origin: KeywordNode['origin'] = 'recommended'
 export function createKeywordTree(rootLabel: string, now = new Date().toISOString()): KeywordTree {
   const root = createNode(rootLabel, 'root');
   root.children = recommendKeywords(root.label).map(label => createNode(label, 'recommended'));
-  return { id: createId('tree'), name: root.label, root, createdAt: now, updatedAt: now };
+  return { id: createId('tree'), name: root.label, root, activeNodeId: root.id, createdAt: now, updatedAt: now };
 }
 
 function cleanLegacyGeneratedLabel(label: string, ancestors: string[], siblingIndex: number) {

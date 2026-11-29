@@ -49,9 +49,13 @@ describe('App', () => {
     expect(fixedSearchTower).toHaveAttribute('data-layers', '7');
     expect(fixedSearchTower?.querySelector('.fun-tower-master')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '趣味问道搜索' }).querySelector('.fun-tower-awake')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: /老人代答/ })).toHaveAttribute('aria-checked', 'false');
-    fireEvent.click(screen.getByRole('switch', { name: /老人代答/ }));
-    expect(screen.getByRole('switch', { name: /老人代答/ })).toHaveAttribute('aria-checked', 'true');
+    const questionInput = screen.getByRole('textbox', { name: '输入问题' });
+    fireEvent.focus(questionInput);
+    expect(fixedSearchTower).toHaveClass('fun-tower-seeking');
+    expect(screen.getByRole('switch', { name: '守塔人解惑' })).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByRole('switch', { name: '守塔人解惑' }));
+    expect(screen.getByRole('switch', { name: '守塔人解惑' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('月下如何选择旅行镜头');
     expect(screen.getAllByRole('article').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: '收卷入塔' }));
@@ -73,17 +77,32 @@ describe('App', () => {
     expect(within(builder).getByRole('button', { name: /核心原理/ })).toBeInTheDocument();
     fireEvent.click(within(builder).getByRole('button', { name: /核心原理/ }));
     expect((within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-active-path-tower') as HTMLElement).style.getPropertyValue('--path-count')).toBe('2');
+    expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower')).toHaveAttribute('data-levels', '2');
     expect(within(builder).getByRole('button', { name: /作用过程/ })).toBeInTheDocument();
     expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-particle-field.is-gather')).toBeInTheDocument();
+    const activeTower = within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-active-path-tower') as HTMLElement;
+    fireEvent.pointerDown(activeTower, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(within(builder).getByLabelText('可拖拽观察的宝塔画布'), { pointerId: 1, clientX: 136, clientY: 124 });
+    fireEvent.pointerUp(within(builder).getByLabelText('可拖拽观察的宝塔画布'), { pointerId: 1 });
+    expect(activeTower).toHaveAttribute('data-x', '36');
+    expect(activeTower).toHaveAttribute('data-y', '24');
     fireEvent.doubleClick(within(builder).getByRole('button', { name: /第2层：核心原理/ }));
     expect(screen.getByRole('dialog', { name: /核心原理塔内典籍/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '推门出塔' }));
+
+    fireEvent.change(within(builder).getByRole('textbox', { name: '输入根关键词' }), { target: { value: '茶文化' } });
+    fireEvent.click(within(builder).getByRole('button', { name: /铸新塔/ }));
+    const historicalTower = within(builder).getByRole('button', { name: '移至前方：古建筑' });
+    expect(historicalTower.querySelector('.fun-history-tower-name')).toHaveTextContent('古建筑');
+    fireEvent.click(historicalTower);
+    expect((within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower') as HTMLElement)).toHaveAttribute('data-levels', '2');
 
     fireEvent.click(screen.getByRole('button', { name: '九霄问榜' }));
     const ranking = await screen.findByRole('region', { name: '九霄问榜' });
     expect(within(ranking).getAllByRole('button', { name: /第\d+问：/ })).toHaveLength(9);
     expect(ranking.querySelector('.fun-nine-tower .fun-tower')).toHaveAttribute('data-layers', '9');
     expect(ranking.querySelectorAll('.fun-ranking-rays line')).toHaveLength(9);
+    expect((ranking.querySelectorAll('.fun-ranking-list li')[8] as HTMLElement).style.getPropertyValue('--rank-index')).toBe('8');
     const firstQuestion = within(ranking).getAllByRole('button', { name: /第\d+问：/ })[0];
     fireEvent.click(firstQuestion);
     expect(screen.getByRole('textbox', { name: '输入问题' })).not.toHaveValue('');
@@ -363,8 +382,8 @@ describe('App', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: /收藏答案：/ })[0]);
     expect(screen.getByTestId('profile-action-count')).toHaveTextContent('1');
-    fireEvent.click(screen.getByRole('button', { name: /我的1/ }));
-    expect(await screen.findByRole('heading', { name: '我的' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /道藏1/ }));
+    expect(await screen.findByRole('heading', { name: '我的道藏' })).toBeInTheDocument();
     const profile = screen.getByRole('dialog');
     const favoritesTab = within(profile).getByRole('tab', { name: /收藏 1/ });
     favoritesTab.focus();
@@ -382,10 +401,10 @@ describe('App', () => {
     }));
     renderApp();
 
-    expect(screen.getByRole('button', { name: '我的' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '道藏' })).toBeInTheDocument();
     expect(screen.queryByTestId('profile-action-count')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '我的' }));
+    fireEvent.click(screen.getByRole('button', { name: '道藏' }));
     expect(within(screen.getByRole('dialog')).getByRole('tab', { name: '记录 2' })).toBeInTheDocument();
   });
 
@@ -410,12 +429,12 @@ describe('App', () => {
 
     expect(screen.getByRole('banner')).toHaveClass('fixed', 'inset-x-0', 'top-0');
     expect(screen.getByRole('main')).toHaveClass('pt-20');
-    expect(screen.getByRole('button', { name: '我的' })).toHaveClass('h-11', 'sm:text-base');
+    expect(screen.getByRole('button', { name: '道藏' })).toHaveClass('h-11', 'sm:text-base');
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     const navigation = screen.getByRole('navigation', { name: '主导航' });
     expect(within(navigation).getAllByRole('button')).toHaveLength(3);
     expect(within(navigation).getAllByRole('button').map(button => button.textContent)).toEqual(['搜索', '关键词探索', '热门探索']);
-    expect(within(navigation).queryByRole('button', { name: /我的/ })).not.toBeInTheDocument();
+    expect(within(navigation).queryByRole('button', { name: /道藏/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '探索热榜' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '旅行镜头简报' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '简报' })).not.toBeInTheDocument();

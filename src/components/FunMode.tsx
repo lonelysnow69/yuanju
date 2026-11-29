@@ -208,11 +208,25 @@ type DimensionalTowerProps = {
 type PagodaRotation = { x: number; y: number };
 
 function DimensionalTower({ path, name, activeNodeId, compact = false, rotation = { x: -5, y: -14 }, onSelect, onEnter, onPointerDown }: DimensionalTowerProps) {
+  const clickTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
+  }, []);
   return (
     <div className={cn('fun-dimensional-tower', compact && 'is-compact')} data-levels={path.length} style={{ '--path-count': path.length } as React.CSSProperties}>
       <div className="fun-dimensional-name">{name}</div>
       <Pagoda3D levels={path.length} labels={path.map(node => node.label)} compact={compact} rotation={rotation} ariaLabel={`${name}三维宝塔，共${path.length}层`} />
-      {!compact && <div className="fun-dimensional-storeys">{[...path].reverse().map((node, reverseIndex) => <button key={node.id} type="button" className={cn('fun-dimensional-storey', node.id === activeNodeId && 'active')} style={{ '--storey-order': reverseIndex, '--storey-depth': path.length - reverseIndex } as React.CSSProperties} onPointerDown={onPointerDown} onClick={event => { event.stopPropagation(); onSelect?.(node); }} onDoubleClick={event => { event.stopPropagation(); onEnter?.(node); }} aria-label={`第${path.length - reverseIndex}层：${node.label}，双击进入塔内`}><span>{node.label}</span></button>)}</div>}
+      {!compact && <div className="fun-dimensional-storeys">{[...path].reverse().map((node, reverseIndex) => <button key={node.id} type="button" className={cn('fun-dimensional-storey', node.id === activeNodeId && 'active')} style={{ '--storey-order': reverseIndex, '--storey-depth': path.length - reverseIndex } as React.CSSProperties} onPointerDown={onPointerDown} onClick={event => {
+        event.stopPropagation();
+        if (event.detail > 1) return;
+        if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
+        clickTimer.current = window.setTimeout(() => { onSelect?.(node); clickTimer.current = null; }, 220);
+      }} onDoubleClick={event => {
+        event.stopPropagation();
+        if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
+        clickTimer.current = null;
+        onEnter?.(node);
+      }} aria-label={`第${path.length - reverseIndex}层：${node.label}，双击进入塔内`}><span>{node.label}</span></button>)}</div>}
     </div>
   );
 }

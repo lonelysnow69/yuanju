@@ -48,6 +48,7 @@ describe('App', () => {
     const fixedSearchTower = screen.getByRole('img', { name: '七层问道塔三维模型' });
     expect(fixedSearchTower).toHaveAttribute('data-levels', '7');
     expect(fixedSearchTower).toHaveAttribute('data-detail-tier', 'cinematic');
+    expect(fixedSearchTower).toHaveAttribute('data-model-source', 'blender');
     expect(fixedSearchTower).toHaveClass('pagoda-3d');
     const questionInput = screen.getByRole('textbox', { name: '输入问题' });
     fireEvent.focus(questionInput);
@@ -78,6 +79,7 @@ describe('App', () => {
     fireEvent.click(within(builder).getByRole('button', { name: /核心原理/ }));
     expect((within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-active-path-tower') as HTMLElement).style.getPropertyValue('--path-count')).toBe('2');
     expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower')).toHaveAttribute('data-levels', '2');
+    expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.pagoda-3d')).toHaveAttribute('data-model-source', 'blender');
     expect(within(builder).getByRole('button', { name: /作用过程/ })).toBeInTheDocument();
     expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-particle-field.is-gather')).toBeInTheDocument();
     const activeTower = within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-active-path-tower') as HTMLElement;
@@ -86,6 +88,10 @@ describe('App', () => {
     fireEvent.pointerUp(within(builder).getByLabelText('可拖拽观察的宝塔画布'), { pointerId: 1 });
     expect(activeTower).toHaveAttribute('data-x', '36');
     expect(activeTower).toHaveAttribute('data-y', '24');
+    fireEvent.doubleClick(within(builder).getByRole('button', { name: /第1层：古建筑/ }));
+    expect(screen.getByRole('dialog', { name: /古建筑塔内典籍/ })).toBeInTheDocument();
+    expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower')).toHaveAttribute('data-levels', '2');
+    fireEvent.click(screen.getByRole('button', { name: '推门出塔' }));
     fireEvent.doubleClick(within(builder).getByRole('button', { name: /第2层：核心原理/ }));
     expect(screen.getByRole('dialog', { name: /核心原理塔内典籍/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '推门出塔' }));

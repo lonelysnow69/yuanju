@@ -617,7 +617,7 @@ function App() {
             <strong className="hidden text-lg tracking-tight sm:block">前提</strong>
           </button>
           <div className="flex min-w-0 items-center justify-center gap-2 sm:gap-4">
-            <div className={cn('mode-switch hidden items-center rounded-full border p-1 shadow-inner md:flex', visualMode === 'fun' ? 'border-amber-300/20 bg-black/20' : 'border-slate-200 bg-white/70')} role="radiogroup" aria-label="页面风格模式">
+            <div className={cn('mode-switch hidden items-center rounded-full border p-1 shadow-inner md:flex md:-translate-x-5', visualMode === 'fun' ? 'border-amber-300/20 bg-black/20' : 'border-slate-200 bg-white/70')} role="radiogroup" aria-label="页面风格模式">
               <button type="button" role="radio" aria-checked={visualMode === 'fun'} className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', visualMode === 'fun' ? 'bg-amber-500/20 text-amber-100 shadow-sm' : 'text-slate-500 hover:text-slate-900')} onClick={() => changeVisualMode('fun')}>趣味模式</button>
               <button type="button" role="radio" aria-checked={visualMode === 'minimal'} className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', visualMode === 'minimal' ? 'bg-[#171821] text-white shadow-sm' : 'text-amber-100/55 hover:text-amber-100')} onClick={() => changeVisualMode('minimal')}>极简模式</button>
             </div>

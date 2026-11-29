@@ -43,6 +43,11 @@ describe('App', () => {
 
     fireEvent.change(screen.getByRole('textbox', { name: '输入问题' }), { target: { value: '月下如何选择旅行镜头？' } });
     expect(screen.getByTestId('cultivator-question')).toHaveTextContent('月下如何选择旅行镜头？');
+    expect(screen.getByAltText('问道者')).toBeInTheDocument();
+    expect(screen.getByAltText('守塔老人')).toBeInTheDocument();
+    const fixedSearchTower = screen.getByRole('region', { name: '趣味问道搜索' }).querySelector('.fun-search-tower-wrap .fun-tower');
+    expect(fixedSearchTower).toHaveAttribute('data-layers', '7');
+    expect(fixedSearchTower?.querySelector('.fun-tower-master')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '趣味问道搜索' }).querySelector('.fun-tower-awake')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /老人代答/ })).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(screen.getByRole('switch', { name: /老人代答/ }));
@@ -64,9 +69,12 @@ describe('App', () => {
     fireEvent.change(within(builder).getByRole('textbox', { name: '输入根关键词' }), { target: { value: '古建筑' } });
     fireEvent.click(within(builder).getByRole('button', { name: /铸新塔/ }));
     expect(within(builder).getAllByText('古建筑', { selector: 'h2' }).length).toBeGreaterThan(0);
+    expect((within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-active-path-tower') as HTMLElement).style.getPropertyValue('--path-count')).toBe('1');
     expect(within(builder).getByRole('button', { name: /核心原理/ })).toBeInTheDocument();
     fireEvent.click(within(builder).getByRole('button', { name: /核心原理/ }));
+    expect((within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-active-path-tower') as HTMLElement).style.getPropertyValue('--path-count')).toBe('2');
     expect(within(builder).getByRole('button', { name: /作用过程/ })).toBeInTheDocument();
+    expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-particle-field.is-gather')).toBeInTheDocument();
     fireEvent.doubleClick(within(builder).getByRole('button', { name: /第2层：核心原理/ }));
     expect(screen.getByRole('dialog', { name: /核心原理塔内典籍/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '推门出塔' }));
@@ -74,6 +82,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '九霄问榜' }));
     const ranking = await screen.findByRole('region', { name: '九霄问榜' });
     expect(within(ranking).getAllByRole('button', { name: /第\d+问：/ })).toHaveLength(9);
+    expect(ranking.querySelector('.fun-nine-tower .fun-tower')).toHaveAttribute('data-layers', '9');
+    expect(ranking.querySelectorAll('.fun-ranking-rays line')).toHaveLength(9);
     const firstQuestion = within(ranking).getAllByRole('button', { name: /第\d+问：/ })[0];
     fireEvent.click(firstQuestion);
     expect(screen.getByRole('textbox', { name: '输入问题' })).not.toHaveValue('');

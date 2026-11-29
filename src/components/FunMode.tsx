@@ -15,24 +15,30 @@ import {
   saveKeywordTrees
 } from '@/lib/keywordExplore';
 import { cn } from '@/lib/utils';
+import pagodaImage from '@/assets/fun/golden-pagoda-nine-final.png';
+import searchPagodaImage from '@/assets/fun/golden-pagoda-nine.png';
+import cultivatorImage from '@/assets/fun/cultivator.png';
+import keeperImage from '@/assets/fun/tower-keeper.png';
 
 const FUN_CLASSICS_KEY = 'qian-ti-fun-classics-v1';
 
-function AncientTower({ layers = 5, active = false, compact = false, className = '' }: { layers?: number; active?: boolean; compact?: boolean; className?: string }) {
+function AncientTower({ layers = 5, active = false, compact = false, className = '', image = pagodaImage }: { layers?: number; active?: boolean; compact?: boolean; className?: string; image?: string }) {
   const count = Math.max(1, Math.min(9, layers));
   return (
-    <div className={cn('fun-tower', active && 'fun-tower-awake', compact && 'fun-tower-compact', className)} aria-hidden="true">
+    <div className={cn('fun-tower', active && 'fun-tower-awake', compact && 'fun-tower-compact', className)} data-layers={count} aria-hidden="true">
       <div className="fun-tower-aura" />
-      <div className="fun-tower-finial"><i /><i /></div>
-      {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="fun-tower-storey" style={{ '--tower-index': index, '--tower-delay': `${index * -0.21}s` } as React.CSSProperties}>
-          <span className="fun-tower-roof"><i /><i /><i /></span>
-          <span className="fun-tower-body"><i /><i /></span>
-        </div>
-      ))}
-      <div className="fun-tower-base" />
+      <div className="fun-tower-energy-ring ring-one" /><div className="fun-tower-energy-ring ring-two" />
+      <img className="fun-tower-master" src={image} alt="" draggable={false} />
+      <img className="fun-tower-slice slice-one" src={image} alt="" draggable={false} />
+      <img className="fun-tower-slice slice-two" src={image} alt="" draggable={false} />
+      <img className="fun-tower-slice slice-three" src={image} alt="" draggable={false} />
+      <div className="fun-tower-window-glow window-one" /><div className="fun-tower-window-glow window-two" /><div className="fun-tower-window-glow window-three" />
     </div>
   );
+}
+
+function ParticleField({ mode }: { mode: 'gather' | 'scatter' }) {
+  return <div className={cn('fun-particle-field', `is-${mode}`)} aria-hidden="true">{Array.from({ length: 36 }).map((_, index) => <i key={index} style={{ '--particle-index': index } as React.CSSProperties} />)}</div>;
 }
 
 function Cultivator({ question }: { question: string }) {
@@ -40,9 +46,7 @@ function Cultivator({ question }: { question: string }) {
     <div className="fun-cultivator" aria-label="问道者">
       {question && <div className="fun-speech-bubble" data-testid="cultivator-question">{question}</div>}
       <div className="fun-cultivator-halo" />
-      <div className="fun-cultivator-head"><i /></div>
-      <div className="fun-cultivator-robe"><i /><i /></div>
-      <div className="fun-cultivator-sword" />
+      <img src={cultivatorImage} alt="问道者" draggable={false} />
     </div>
   );
 }
@@ -50,11 +54,8 @@ function Cultivator({ question }: { question: string }) {
 function TowerKeeper({ enabled, onToggle, onOpen }: { enabled: boolean; onToggle: () => void; onOpen: () => void }) {
   return (
     <div className="fun-keeper" aria-label="守塔老人">
-      <button type="button" className="fun-keeper-orb" onClick={onOpen} aria-label="与守塔老人对话"><Bot /></button>
-      <div className="fun-keeper-head"><i /></div>
-      <div className="fun-keeper-beard" />
-      <div className="fun-keeper-robe" />
-      <div className="fun-keeper-staff" />
+      <img src={keeperImage} alt="守塔老人" draggable={false} />
+      <button type="button" className="fun-keeper-orb" onClick={onOpen} aria-label="与守塔老人对话"><Bot /><span>与老人论道</span></button>
       <button type="button" role="switch" aria-checked={enabled} className="fun-elder-switch" onClick={onToggle}>
         <Sparkles /> 老人代答 <span>{enabled ? '启' : '止'}</span>
       </button>
@@ -79,17 +80,45 @@ type FunSearchProps = {
 export function FunSearchScene({ question, setQuestion, loading, stage, brief, aiSummaryEnabled, onToggleAi, onGenerate, onOpenAssistant, onToggleFavorite, isFavorite }: FunSearchProps) {
   const [typing, setTyping] = useState(false);
   const [scrollsOpen, setScrollsOpen] = useState(true);
+  const [scrollsVisible, setScrollsVisible] = useState(true);
+  const [scrollsReturning, setScrollsReturning] = useState(false);
   const typingTimer = useRef<number | null>(null);
+  const returnTimer = useRef<number | null>(null);
   const active = typing || loading;
 
-  useEffect(() => () => { if (typingTimer.current) window.clearTimeout(typingTimer.current); }, []);
-  useEffect(() => { if (!loading) setScrollsOpen(true); }, [brief.id, loading]);
+  useEffect(() => () => {
+    if (typingTimer.current) window.clearTimeout(typingTimer.current);
+    if (returnTimer.current) window.clearTimeout(returnTimer.current);
+  }, []);
+  useEffect(() => {
+    if (!loading) {
+      setScrollsVisible(true);
+      setScrollsReturning(false);
+      setScrollsOpen(true);
+    }
+  }, [brief.id, loading]);
 
   function changeQuestion(value: string) {
     setQuestion(value);
     setTyping(true);
     if (typingTimer.current) window.clearTimeout(typingTimer.current);
     typingTimer.current = window.setTimeout(() => setTyping(false), 680);
+  }
+
+  function toggleScrolls() {
+    if (returnTimer.current) window.clearTimeout(returnTimer.current);
+    if (scrollsOpen) {
+      setScrollsOpen(false);
+      setScrollsReturning(true);
+      returnTimer.current = window.setTimeout(() => {
+        setScrollsVisible(false);
+        setScrollsReturning(false);
+      }, 820);
+      return;
+    }
+    setScrollsVisible(true);
+    setScrollsReturning(false);
+    setScrollsOpen(true);
   }
 
   return (
@@ -99,10 +128,36 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
       <div className="fun-search-stage">
         <div className="fun-search-tower-wrap">
           <span className="fun-vertical-seal">问<br />道<br />藏<br />经<br />塔</span>
-          <AncientTower layers={6} active={active || (!scrollsOpen && brief.claims.length > 0)} />
+          <AncientTower layers={7} image={searchPagodaImage} active={active || (!scrollsOpen && brief.claims.length > 0)} />
         </div>
         <Cultivator question={question.trim()} />
         <TowerKeeper enabled={aiSummaryEnabled} onToggle={onToggleAi} onOpen={onOpenAssistant} />
+
+        <div id="brief" className={cn('fun-scroll-flight', scrollsReturning && 'fun-scrolls-returning')} aria-label="典籍简报">
+          <div className="fun-scroll-heading">
+            <div><span>藏经塔所寻</span><h1>{brief.question}</h1></div>
+            <button type="button" onClick={toggleScrolls}>{scrollsOpen ? '收卷入塔' : '再展典籍'}</button>
+          </div>
+          {scrollsVisible && <div className="fun-scroll-grid">
+            {brief.claims.map((claim, index) => (
+              <article key={claim.id} className="fun-classic-scroll" style={{ '--scroll-index': index } as React.CSSProperties}>
+                <span className="fun-scroll-roller left" /><span className="fun-scroll-roller right" />
+                <div className="fun-scroll-paper">
+                  <span className="fun-scroll-number">卷 {String(index + 1).padStart(2, '0')}</span>
+                  <h2>{claim.title}</h2>
+                  <p>{claim.context}</p>
+                  <div className="fun-scroll-foot">
+                    <span>{claim.author}</span>
+                    <button type="button" onClick={() => onToggleFavorite(claim)} aria-label={`${isFavorite(claim) ? '取消收藏' : '收藏典籍'}：${claim.title}`}>
+                      {isFavorite(claim) ? <BookmarkCheck /> : <Bookmark />}{isFavorite(claim) ? '已藏' : '收藏典籍'}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>}
+          {!scrollsOpen && <span className="fun-scroll-return-message">典籍已归塔，塔轮正在复位</span>}
+        </div>
       </div>
 
       <form className="fun-question-console" onSubmit={(event: FormEvent) => { event.preventDefault(); onGenerate(question); }}>
@@ -110,31 +165,6 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
         <button type="submit" disabled={loading}><WandSparkles />{loading ? stage : '启塔寻卷'}</button>
       </form>
 
-      <div id="brief" className={cn('fun-scroll-flight', !scrollsOpen && 'fun-scrolls-returning')} aria-label="典籍简报">
-        <div className="fun-scroll-heading">
-          <div><span>藏经塔所寻</span><h1>{brief.question}</h1></div>
-          <button type="button" onClick={() => setScrollsOpen(open => !open)}>{scrollsOpen ? '收卷入塔' : '再展典籍'}</button>
-        </div>
-        {scrollsOpen && <div className="fun-scroll-grid">
-          {brief.claims.map((claim, index) => (
-            <article key={claim.id} className="fun-classic-scroll" style={{ '--scroll-index': index } as React.CSSProperties}>
-              <span className="fun-scroll-roller top" /><span className="fun-scroll-roller bottom" />
-              <div className="fun-scroll-paper">
-                <span className="fun-scroll-number">卷 {String(index + 1).padStart(2, '0')}</span>
-                <h2>{claim.title}</h2>
-                <p>{claim.context}</p>
-                <div className="fun-scroll-foot">
-                  <span>{claim.author}</span>
-                  <button type="button" onClick={() => onToggleFavorite(claim)} aria-label={`${isFavorite(claim) ? '取消收藏' : '收藏典籍'}：${claim.title}`}>
-                    {isFavorite(claim) ? <BookmarkCheck /> : <Bookmark />}{isFavorite(claim) ? '已藏' : '收藏典籍'}
-                  </button>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>}
-        {!scrollsOpen && <span className="fun-scroll-return-message">典籍已归塔，塔轮正在复位</span>}
-      </div>
     </section>
   );
 }
@@ -246,8 +276,8 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
 
       <div className="fun-tower-archive" aria-label="浮空塔群">
         {backgroundTrees.map((tree, index) => (
-          <button key={tree.id} type="button" className={cn('fun-background-tower', dissolvingId === tree.id && 'fun-tower-dissolve')} style={{ '--archive-index': index } as React.CSSProperties} onClick={() => { setActiveTreeId(tree.id); setActiveNodeId(tree.root.id); setGrowing(true); window.setTimeout(() => setGrowing(false), 950); }} aria-label={`移至前方：${tree.name}`}>
-            <AncientTower compact layers={Math.min(6, 2 + nodePath(tree.root, tree.root.id).length)} /><span>{tree.name}</span>
+          <button key={tree.id} type="button" className={cn('fun-background-tower', dissolvingId === tree.id && 'fun-tower-dissolve')} style={{ '--archive-index': index, '--archive-depth': `${1 - index * .11}` } as React.CSSProperties} onClick={() => { setActiveTreeId(tree.id); setActiveNodeId(tree.root.id); setGrowing(true); window.setTimeout(() => setGrowing(false), 950); }} aria-label={`移至前方：${tree.name}`}>
+            <AncientTower compact layers={Math.min(9, 2 + nodePath(tree.root, tree.root.id).length)} /><span>{tree.name}</span>
           </button>
         ))}
       </div>
@@ -262,14 +292,18 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
 
         <div className="fun-tower-canvas" onPointerDown={event => pointerDown(event, 'scene')} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="可拖拽观察的宝塔画布">
           <div className="fun-scene-ring" style={{ transform: `rotateX(${sceneRotation.x}deg) rotateY(${sceneRotation.y}deg)` }}>
-            <div className={cn('fun-active-path-tower', growing && 'fun-tower-growing', dissolvingId === activeTree.id && 'fun-tower-dissolve')} style={{ transform: `translate3d(${towerPosition.x}px,${towerPosition.y}px,0)` }} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }}>
+            <div className={cn('fun-active-path-tower', growing && 'fun-tower-growing', dissolvingId === activeTree.id && 'fun-tower-dissolve')} style={{ transform: `translate3d(${towerPosition.x}px,${towerPosition.y}px,0)`, '--path-count': path.length } as React.CSSProperties} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }}>
               <div className="fun-tower-name">{activeTree.name}</div>
-              <div className="fun-path-finial"><i /><i /></div>
+              <img className="fun-path-tower-art fun-path-tower-body-art" src={pagodaImage} alt="" draggable={false} />
+              <img className="fun-path-tower-art fun-path-tower-top-art" src={pagodaImage} alt="" draggable={false} />
+              {growing && <ParticleField mode="gather" />}
+              {dissolvingId === activeTree.id && <ParticleField mode="scatter" />}
+              <div className="fun-path-hotspots">
               {[...path].reverse().map((node, reverseIndex) => {
                 const index = path.length - 1 - reverseIndex;
-                return <button key={node.id} type="button" className={cn('fun-path-storey', node.id === activeNode?.id && 'active')} style={{ '--path-depth': path.length - index } as React.CSSProperties} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); setActiveNodeId(node.id); }} onDoubleClick={event => { event.stopPropagation(); setChamberNodeId(node.id); }} aria-label={`第${index + 1}层：${node.label}，双击进入塔内`}><span className="fun-path-roof" /><strong>{node.label}</strong><i /></button>;
+                return <button key={node.id} type="button" className={cn('fun-path-storey', node.id === activeNode?.id && 'active')} style={{ '--path-depth': path.length - index, '--path-order': reverseIndex } as React.CSSProperties} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); setActiveNodeId(node.id); }} onDoubleClick={event => { event.stopPropagation(); setChamberNodeId(node.id); }} aria-label={`第${index + 1}层：${node.label}，双击进入塔内`}><strong>{node.label}</strong></button>;
               })}
-              <div className="fun-path-base" />
+              </div>
             </div>
           </div>
           <div className="fun-canvas-help">拖动空白处环视 · 拖动塔身移塔 · 双击塔层入内</div>
@@ -311,11 +345,10 @@ export function FunExploreScene({ data, board, onSelectBoard, onQuestion }: FunE
       <div className="fun-board-tabs" role="tablist" aria-label="问榜分类">{data.boards.map(item => <button key={item.id} type="button" role="tab" aria-selected={item.id === board.id} onClick={() => onSelectBoard(item.id)}>{item.label}</button>)}</div>
       <div className={cn('fun-ranking-stage', `theme-${board.id}`)}>
         <div className="fun-nine-tower" aria-label={`${board.label}九层问塔`}>
-          <div className="fun-nine-finial" />
-          {items.map((item, index) => <button key={item.id} type="button" className="fun-nine-storey" style={{ '--rank-index': index } as React.CSSProperties} onClick={() => onQuestion(item.question)} aria-label={`第${index + 1}问：${item.question}`}><span className="fun-nine-roof" /><strong>{String(index + 1).padStart(2, '0')}</strong></button>)}
-          <div className="fun-nine-base" />
+          <AncientTower layers={9} />
+          <div className="fun-nine-hotspots">{items.map((item, index) => <button key={item.id} type="button" className="fun-nine-storey" style={{ '--rank-index': index } as React.CSSProperties} onClick={() => onQuestion(item.question)} aria-label={`第${index + 1}问：${item.question}`}><strong>{String(index + 1).padStart(2, '0')}</strong></button>)}</div>
         </div>
-        <div className="fun-ranking-rays" aria-hidden="true">{items.map((_, index) => <i key={index} style={{ '--rank-index': index } as React.CSSProperties} />)}</div>
+        <svg className="fun-ranking-rays" viewBox="0 0 1400 820" preserveAspectRatio="none" aria-hidden="true">{items.map((_, index) => <line key={index} x1="350" y1={132 + index * 65} x2="742" y2={72 + index * 84} style={{ '--rank-index': index } as React.CSSProperties} />)}</svg>
         <ol className="fun-ranking-list">{items.map((item, index) => <li key={item.id}><button type="button" onClick={() => onQuestion(item.question)}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{item.question}</strong><small>{item.categoryLabel}</small></div><ChevronRight /></button></li>)}</ol>
       </div>
     </section>

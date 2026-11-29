@@ -165,6 +165,18 @@ test('Zhihu direct-answer provider receives excerpts and returns a direct answer
   assert.equal(calls[0].url.includes('test-secret-value'), false);
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-secret-value');
   assert.match(buildMessages({ question: '为什么？', claims: [{ quote: '因为焦虑。' }] })[0].content, /第一句话直接给答案/);
+  const contextual = buildMessages({
+    mode: 'chat',
+    question: '还有哪些影响因素？',
+    topicTitle: '咖啡与睡眠',
+    topicSummary: '咖啡因摄入时间会影响睡眠。',
+    conversation: [{ role: 'user', content: '下午喝咖啡会睡不好吗？' }],
+    claims: [{ quote: '个体敏感度存在差异。' }]
+  });
+  assert.match(contextual[0].content, /理解省略的主语/);
+  assert.match(contextual[0].content, /上一条回答尚未覆盖的新因素/);
+  assert.match(contextual[1].content, /当前话题：咖啡与睡眠/);
+  assert.match(contextual[1].content, /最近对话/);
 });
 
 const REAL_SECRET = process.env.ZHIHU_ACCESS_SECRET;
@@ -246,13 +258,26 @@ test('POST /api/summary synthesizes the supplied brief posts', async t => {
 
 test('POST /api/chat returns a direct answer with Zhihu evidence', async t => {
   const { createServer } = require(path.join(ROOT, 'server', 'index.js'));
-  const server = createServer({ zhihuProvider: createZhihuProvider({ env: {} }) });
+  const answerCalls = [];
+  const server = createServer({
+    zhihuProvider: createZhihuProvider({ env: {} }),
+    zhidaProvider: {
+      answer: async input => {
+        answerCalls.push(input);
+        return { ok: true, answer: '镜头重量越大，长时间徒步时越容易增加负担。' };
+      }
+    }
+  });
   const port = await listen(server);
   t.after(() => server.close());
   const response = await requestJson(port, '/api/chat', {
     method: 'POST',
     body: {
       question: '镜头重量会影响徒步吗？',
+      currentQuestion: '旅行只带一支镜头，焦段是不是越长越好？',
+      topicTitle: '旅行镜头',
+      topicSummary: '镜头选择要兼顾焦段和重量。',
+      conversation: [{ role: 'assistant', content: '长焦并不一定更适合旅行。' }],
       history: ['旅行摄影'],
       claims: [{ title: '镜头重量会影响徒步体验', context: '旅行场景', source: { id: 'z1', title: '旅行镜头', author: '答主', provider: '知乎', url: 'https://www.zhihu.com/question/1' } }]
     }
@@ -261,6 +286,9 @@ test('POST /api/chat returns a direct answer with Zhihu evidence', async t => {
   assert.equal(response.body.data.hasArticleEvidence, true);
   assert.equal(response.body.data.evidence[0].provider, '知乎');
   assert.match(response.body.data.answer, /重量/);
+  assert.equal(response.body.data.conversationUsed, 1);
+  assert.equal(answerCalls[0].mode, 'chat');
+  assert.equal(answerCalls[0].question, '镜头重量会影响徒步吗？');
 });
 
 test('GET /api/brief turns Zhihu search results into a traceable online brief', async t => {

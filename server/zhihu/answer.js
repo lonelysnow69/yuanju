@@ -7,7 +7,7 @@ function compact(value, maxLength = 520) {
   return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
 }
 
-function buildMessages({ question, claims = [] } = {}) {
+function buildMessages({ question, claims = [], mode = 'summary', topicTitle = '', currentQuestion = '', topicSummary = '', conversation = [] } = {}) {
   const excerpts = claims
     .map(claim => compact(claim?.quote || claim?.context || '', 520))
     .filter(Boolean)
@@ -15,11 +15,21 @@ function buildMessages({ question, claims = [] } = {}) {
   return [
     {
       role: 'system',
-      content: '你是“前提”的回答生成器。只根据用户提供的知乎摘要回答问题。第一句话直接给答案，不要说“根据帖子”“资料显示”或复述帖子标题；随后用一到两句补充原因、条件或分歧。全文控制在 80 至 180 个汉字。不要编造摘要中没有的信息。若证据不足，直接说明缺少什么。输出纯文本，不使用标题、列表或 Markdown。'
+      content: mode === 'chat'
+        ? '你是“前提”的对话助手。结合当前话题、最近对话和知乎摘要理解省略的主语与指代；第一句话直接回答用户真正追问的内容，不要复述帖子标题，也不要说“根据帖子”。对“还有”“其他”“除此之外”一类补充式追问，必须给出上一条回答尚未覆盖的新因素，不能重复上一结论。用户明确提出新对象时立即切换话题，不沿用旧主语。优先使用知乎摘要；摘要不足时可以用可靠常识补充，但不要编造具体数据。全文控制在 80 至 180 个汉字，输出纯文本。'
+        : '你是“前提”的回答生成器。只根据用户提供的知乎摘要回答问题。第一句话直接给答案，不要说“根据帖子”“资料显示”或复述帖子标题；随后用一到两句补充原因、条件或分歧。全文控制在 80 至 180 个汉字。不要编造摘要中没有的信息。若证据不足，直接说明缺少什么。输出纯文本，不使用标题、列表或 Markdown。'
     },
     {
       role: 'user',
-      content: `问题：${compact(question, 120)}\n\n知乎摘要：\n${excerpts.map((excerpt, index) => `[${index + 1}] ${excerpt}`).join('\n')}`
+      content: [
+        topicTitle || currentQuestion ? `当前话题：${compact(topicTitle || currentQuestion, 120)}` : '',
+        topicSummary ? `当前结论：${compact(topicSummary, 280)}` : '',
+        Array.isArray(conversation) && conversation.length
+          ? `最近对话：\n${conversation.slice(-8).map(turn => `${turn.role === 'assistant' ? 'AI' : '用户'}：${compact(turn.content, 180)}`).join('\n')}`
+          : '',
+        `问题：${compact(question, 160)}`,
+        `知乎摘要：\n${excerpts.map((excerpt, index) => `[${index + 1}] ${excerpt}`).join('\n')}`
+      ].filter(Boolean).join('\n\n')
     }
   ];
 }
@@ -53,7 +63,7 @@ function createZhidaProvider(options = {}) {
           'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ model, messages: buildMessages({ question, claims }), stream: false }),
+        body: JSON.stringify({ model, messages: buildMessages({ ...input, question, claims }), stream: false }),
         signal: controller.signal
       });
     } catch (error) {

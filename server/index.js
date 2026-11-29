@@ -201,12 +201,40 @@ function matchUnits(value) {
   return Array.from(new Set(units));
 }
 
-function buildAiChatReply(input = {}) {
+function isContextDependentQuestion(question) {
+  return /^(这个|那个|那|还有|还会|其他|除此之外|为什么|有什么|都有哪些|依据|来源|靠谱吗|可信吗|适合我吗)/u.test(String(question || '').trim());
+}
+
+function conversationFrom(input = {}) {
+  return (Array.isArray(input.conversation) ? input.conversation : [])
+    .filter(turn => turn && (turn.role === 'user' || turn.role === 'assistant'))
+    .map(turn => ({ role: turn.role, content: compactText(turn.content, 180) }))
+    .filter(turn => turn.content)
+    .slice(-10);
+}
+
+function contextualChatQuestion(input = {}) {
+  const question = compactText(input.question, 100);
+  if (!isContextDependentQuestion(question)) return question;
+  const conversation = conversationFrom(input);
+  const recentUserQuestion = [...conversation].reverse().find(turn => turn.role === 'user')?.content || '';
+  const topic = compactText(input.topicTitle || input.currentQuestion || input.topicSummary || recentUserQuestion, 120);
+  const expansion = /^(还有|其他|除此之外|都有哪些)/u.test(question)
+    ? '这是补充式追问，请回答上一结论尚未覆盖的新因素，不要重复上一结论。'
+    : '';
+  return topic ? `当前话题是“${topic}”。用户省略了主语，请承接当前话题回答“${question}”。${expansion}` : question;
+}
+
+function buildAiChatReply(input = {}, generatedAnswer = '') {
   const question = compactText(input.question, 100);
   const claims = Array.isArray(input.claims) ? input.claims : [];
   const history = Array.isArray(input.history) ? input.history : [];
-  const units = matchUnits(question);
-  const contextDependent = /^(这个|那|为什么|有什么|依据|来源|靠谱吗|可信吗|适合我吗)/u.test(question) || units.length < 2;
+  const conversation = conversationFrom(input);
+  const contextDependent = isContextDependentQuestion(question);
+  const lookupQuestion = contextDependent
+    ? [input.currentQuestion, input.topicTitle, input.topicSummary, ...conversation.map(turn => turn.content), question].filter(Boolean).join(' ')
+    : question;
+  const units = matchUnits(lookupQuestion);
   const candidates = claims
     .filter(claim => claim?.source?.provider === '知乎')
     .map(claim => {
@@ -219,19 +247,21 @@ function buildAiChatReply(input = {}) {
     .slice(0, 2);
   if (!candidates.length) {
     return {
-      answer: `当前资料不足以可靠回答“${question}”，需要补充更具体的对象、场景或限制条件。`,
+      answer: conciseGeneratedAnswer(generatedAnswer) || `当前资料不足以可靠回答“${question}”，需要补充更具体的对象、场景或限制条件。`,
       evidence: [],
       hasArticleEvidence: false,
-      memoryUsed: history.length
+      memoryUsed: history.length,
+      conversationUsed: conversation.length
     };
   }
   const evidence = candidates.map(claim => claim.source)
     .filter((source, index, values) => values.findIndex(candidate => candidate.id === source.id) === index);
   return {
-    answer: `${candidates.map(claim => compactText(claim.title, 90).replace(/[。！？!?；;]+$/u, '')).join('；')}。`,
+    answer: conciseGeneratedAnswer(generatedAnswer) || `${candidates.map(claim => compactText(claim.title, 90).replace(/[。！？!?；;]+$/u, '')).join('；')}。`,
     evidence,
     hasArticleEvidence: true,
-    memoryUsed: history.length
+    memoryUsed: history.length,
+    conversationUsed: conversation.length
   };
 }
 
@@ -414,10 +444,11 @@ function createServer(options = {}) {
 
     if (url.pathname === '/api/chat' && req.method === 'POST') {
       readJsonBody(req)
-        .then(body => {
+        .then(async body => {
           const question = String(body?.question ?? '').trim();
           if (!question) return sendJson(res, 400, { ok: false, code: 'QUESTION_REQUIRED', message: '请输入想继续追问的问题。' });
-          return sendJson(res, 200, { ok: true, data: buildAiChatReply(body) });
+          const generated = await zhidaProvider.answer({ ...body, mode: 'chat', question: contextualChatQuestion(body) });
+          return sendJson(res, 200, { ok: true, data: buildAiChatReply(body, generated.ok ? generated.answer : '') });
         })
         .catch(error => sendJson(res, error.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, code: error.message }));
       return;
@@ -465,4 +496,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildAiChatReply, buildAiSummary, buildBrief, buildOnlineBrief, createServer, exploreStore, generateBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };
+module.exports = { buildAiChatReply, buildAiSummary, buildBrief, buildOnlineBrief, contextualChatQuestion, createServer, exploreStore, generateBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };

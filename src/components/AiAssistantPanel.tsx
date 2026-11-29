@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Eye, EyeOff, Link2, LoaderCircle, MessageCircleMore, Send, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { AiEvidence, askAiAssistant } from '@/lib/aiAssistant';
+import { AiConversationTurn, AiEvidence, askAiAssistant } from '@/lib/aiAssistant';
 import { AiSummary } from '@/lib/aiSummary';
 import { PresetBrief } from '@/lib/caseData';
 import { SearchHistoryItem } from '@/lib/userLibrary';
@@ -32,27 +32,50 @@ export function AiAssistantPanel({
   summaryRequest: SummaryRequest;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeBrief, setActiveBrief] = useState(brief);
+  const [activeSummary, setActiveSummary] = useState<AiSummary | null>(null);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [showEvidence, setShowEvidence] = useState(true);
   const seenSummaryRequests = useRef(new Set<string>());
+  const activeTopicKey = useRef(`${brief.id}:${brief.question}`);
   const messageEnd = useRef<HTMLDivElement | null>(null);
   const interestPrompts = useMemo(() => history.slice(0, 3).map(item => item.question), [history]);
 
   useEffect(() => {
+    const nextTopicKey = `${brief.id}:${brief.question}`;
+    if (nextTopicKey === activeTopicKey.current) return;
+    activeTopicKey.current = nextTopicKey;
+    setActiveBrief(brief);
+    setActiveSummary(null);
+    setMessages([]);
+  }, [brief]);
+
+  useEffect(() => {
     if (!summaryRequest || seenSummaryRequests.current.has(summaryRequest.id)) return;
     seenSummaryRequests.current.add(summaryRequest.id);
+    const nextTopicKey = `${summaryRequest.brief.id}:${summaryRequest.brief.question}`;
+    const topicChanged = nextTopicKey !== activeTopicKey.current;
+    activeTopicKey.current = nextTopicKey;
+    setActiveBrief(summaryRequest.brief);
+    setActiveSummary(summaryRequest.summary);
     const evidence = summaryRequest.brief.claims.slice(0, 3).flatMap(claim => {
       const source = summaryRequest.brief.sources.find(item => item.id === claim.sourceId);
       return source?.provider === '知乎' ? [{ id: source.id, title: source.title, author: source.author, provider: source.provider, url: source.url }] : [];
     }).filter((item, index, values) => values.findIndex(candidate => candidate.id === item.id) === index);
-    setMessages(current => [...current, {
+    const summaryMessage: ChatMessage = {
       id: `summary:${summaryRequest.id}`,
       role: 'assistant',
       content: summaryRequest.summary.overview,
       evidence,
       hasArticleEvidence: evidence.length > 0
-    }]);
+    };
+    setMessages(current => {
+      if (topicChanged) return [summaryMessage];
+      return current.some(message => message.role === 'assistant' && message.content === summaryMessage.content)
+        ? current
+        : [...current, summaryMessage];
+    });
   }, [summaryRequest]);
 
   useEffect(() => {
@@ -63,12 +86,16 @@ export function AiAssistantPanel({
     event.preventDefault();
     const question = input.trim();
     if (!question || loading) return;
+    const conversation = messages.slice(-10).map(({ role, content }) => ({ role, content })) satisfies AiConversationTurn[];
     const userMessage: ChatMessage = { id: `user:${Date.now()}`, role: 'user', content: question };
     setMessages(current => [...current, userMessage]);
     setInput('');
     setLoading(true);
     try {
-      const reply = await askAiAssistant(brief, question, history);
+      const reply = await askAiAssistant(activeBrief, question, history, {
+        topicSummary: activeSummary?.overview,
+        conversation
+      });
       setMessages(current => [...current, {
         id: `assistant:${Date.now()}`,
         role: 'assistant',
@@ -113,7 +140,7 @@ export function AiAssistantPanel({
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-200"><Bot className="h-5 w-5" /></span>
-                <div><strong className="block text-lg text-slate-950">前提 AI</strong><span className="text-sm text-slate-500">围绕知乎资料继续追问</span></div>
+                <div><strong className="block text-lg text-slate-950">前提 AI</strong><span className="line-clamp-1 text-sm text-slate-500">正在讨论：{activeBrief.shortTitle || activeBrief.title}</span></div>
               </div>
               <Button variant="ghost" size="icon" className="rounded-full" aria-label="关闭 AI 助手" onClick={() => onOpenChange(false)}><X className="h-5 w-5" /></Button>
             </div>
@@ -131,7 +158,7 @@ export function AiAssistantPanel({
             {messages.length === 0 && (
               <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm">
                 <span className="text-sm font-semibold text-indigo-600">当前简报</span>
-                <h2 className="mt-2 text-xl font-semibold leading-8 text-slate-950">{brief.question}</h2>
+                <h2 className="mt-2 text-xl font-semibold leading-8 text-slate-950">{activeBrief.question}</h2>
                 <p className="mt-3 text-sm leading-6 text-slate-500">可以继续问结论、适用条件或依据来源。</p>
                 {interestPrompts.length > 0 && (
                   <div className="mt-4 border-t border-slate-100 pt-4">

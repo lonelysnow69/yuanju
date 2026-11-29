@@ -154,7 +154,7 @@ describe('App', () => {
 
   it('adds an AI summary module without changing the existing brief cards', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
       if (String(input) === '/api/summary') {
         return {
           ok: true,
@@ -169,8 +169,15 @@ describe('App', () => {
           })
         };
       }
+      if (String(input) === '/api/chat') {
+        return {
+          ok: true,
+          json: async () => ({ ok: true, data: { answer: '还要考虑拍摄距离、步行时长和负重能力。', evidence: [], hasArticleEvidence: false, memoryUsed: 0, conversationUsed: 1 } })
+        };
+      }
       return { ok: true, json: async () => bundledCases };
-    }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
     render(<App />);
 
     expect(screen.queryByTestId('ai-summary-module')).not.toBeInTheDocument();
@@ -190,6 +197,17 @@ describe('App', () => {
     expect(within(assistant).getAllByRole('link').length).toBeGreaterThan(0);
     fireEvent.click(within(assistant).getByRole('switch', { name: '显示回答依据' }));
     expect(within(assistant).queryByRole('link')).not.toBeInTheDocument();
+
+    fireEvent.change(within(assistant).getByRole('textbox', { name: '向 AI 提问' }), { target: { value: '还有哪些影响因素？' } });
+    fireEvent.click(within(assistant).getByRole('button', { name: '发送问题' }));
+    expect(await within(assistant).findByText('还要考虑拍摄距离、步行时长和负重能力。')).toBeInTheDocument();
+    const chatCall = fetchMock.mock.calls.find(([input]) => String(input) === '/api/chat');
+    const chatBody = JSON.parse(String((chatCall?.[1] as RequestInit)?.body));
+    expect(chatBody.currentQuestion).toBe(bundledCases[0].question);
+    expect(chatBody.topicSummary).toContain('旅行镜头的选择取决于焦段覆盖');
+    expect(chatBody.conversation).toEqual(expect.arrayContaining([
+      expect.objectContaining({ role: 'assistant', content: expect.stringContaining('旅行镜头的选择') })
+    ]));
   });
 
   it('opens the floating AI assistant, remembers search history and labels answers without articles', async () => {

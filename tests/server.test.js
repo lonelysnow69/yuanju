@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildAiChatReply, buildAiSummary, buildBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
+const { buildAiChatReply, buildAiSummary, buildBrief, contextualChatQuestion, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
 const { createExploreStore } = require('../server/explore');
 
 test('fixed case returns a preset brief', () => {
@@ -89,6 +89,31 @@ test('AI chat prefers matching Zhihu claims and reports when no article matches'
   const missing = buildAiChatReply({ question: '租房隔音怎么判断？', history: ['旅行摄影'], claims });
   assert.equal(missing.hasArticleEvidence, false);
   assert.equal(missing.evidence.length, 0);
+});
+
+test('AI chat resolves omitted subjects from the active topic and recent conversation', () => {
+  const input = {
+    question: '还有哪些影响因素？',
+    currentQuestion: '下午喝咖啡，晚上一定会睡不好吗？',
+    topicTitle: '咖啡与睡眠',
+    topicSummary: '睡眠会受到咖啡因剂量、摄入时间和个体代谢差异影响。',
+    conversation: [
+      { role: 'assistant', content: '下午喝咖啡不一定让所有人都睡不好。' },
+      { role: 'user', content: '那睡眠呢？' }
+    ],
+    claims: [{
+      title: '睡眠还会受到咖啡因剂量、代谢速度和入睡时间影响。',
+      context: '讨论咖啡与睡眠',
+      source: { id: 'sleep-1', title: '咖啡与睡眠', author: '知乎作者', provider: '知乎', url: 'https://www.zhihu.com/question/2' }
+    }]
+  };
+  assert.match(contextualChatQuestion(input), /当前话题是“咖啡与睡眠”/);
+  assert.match(contextualChatQuestion(input), /补充式追问.*不要重复上一结论/);
+  const reply = buildAiChatReply(input);
+  assert.equal(reply.hasArticleEvidence, true);
+  assert.equal(reply.conversationUsed, 2);
+  assert.match(reply.answer, /睡眠.*剂量.*代谢/);
+  assert.equal(contextualChatQuestion({ ...input, question: '租房时怎样判断隔音？' }), '租房时怎样判断隔音？');
 });
 
 test('LAN address discovery only returns IPv4 address strings', () => {

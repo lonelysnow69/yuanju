@@ -14,46 +14,70 @@ export type AiAssistantReply = {
   evidence: AiEvidence[];
   hasArticleEvidence: boolean;
   memoryUsed: number;
+  conversationUsed?: number;
+};
+
+export type AiConversationTurn = {
+  role: 'user' | 'assistant';
+  content: string;
+};
+
+export type AiAssistantContext = {
+  topicSummary?: string;
+  conversation?: AiConversationTurn[];
 };
 
 function stripEnd(value: string) {
   return value.trim().replace(/[。！？!?；;]+$/u, '');
 }
 
-export function buildLocalAssistantReply(brief: PresetBrief, question: string, history: SearchHistoryItem[]): AiAssistantReply {
+function isContextDependentQuestion(question: string) {
+  return /^(这个|那个|那|还有|还会|其他|除此之外|为什么|有什么|都有哪些|依据|来源|靠谱吗|可信吗|适合我吗)/u.test(question.trim());
+}
+
+export function buildLocalAssistantReply(brief: PresetBrief, question: string, history: SearchHistoryItem[], context: AiAssistantContext = {}): AiAssistantReply {
   const zhihuClaims = brief.claims.filter(claim => {
     const source = brief.sources.find(item => item.id === claim.sourceId);
     return source?.provider === '知乎';
   });
-  const selected = zhihuClaims.slice(0, 2);
-  const evidence = selected.flatMap(claim => {
+  const selected = isContextDependentQuestion(question)
+    ? zhihuClaims.slice(0, 2)
+    : zhihuClaims.filter(claim => `${claim.title}${claim.context}${claim.quote}`.includes(stripEnd(question).slice(0, 2))).slice(0, 2);
+  const resolved = selected.length ? selected : zhihuClaims.slice(0, 2);
+  const evidence = resolved.flatMap(claim => {
     const source = brief.sources.find(item => item.id === claim.sourceId);
     return source ? [{ id: source.id, title: source.title, author: source.author, provider: source.provider, url: source.url }] : [];
   }).filter((item, index, values) => values.findIndex(candidate => candidate.id === item.id) === index);
-  if (!selected.length) {
+  if (!resolved.length) {
     return {
       answer: `当前资料不足以可靠回答“${stripEnd(question)}”，需要补充更具体的对象、场景或限制条件。`,
       evidence: [],
       hasArticleEvidence: false,
-      memoryUsed: history.length
+      memoryUsed: history.length,
+      conversationUsed: context.conversation?.length ?? 0
     };
   }
   return {
-    answer: `${selected.map(claim => stripEnd(claim.title)).join('；')}。`,
+    answer: `${resolved.map(claim => stripEnd(claim.title)).join('；')}。`,
     evidence,
     hasArticleEvidence: true,
-    memoryUsed: history.length
+    memoryUsed: history.length,
+    conversationUsed: context.conversation?.length ?? 0
   };
 }
 
-export async function askAiAssistant(brief: PresetBrief, question: string, history: SearchHistoryItem[]) {
-  if (isDirectFileMode()) return buildLocalAssistantReply(brief, question, history);
+export async function askAiAssistant(brief: PresetBrief, question: string, history: SearchHistoryItem[], context: AiAssistantContext = {}) {
+  if (isDirectFileMode()) return buildLocalAssistantReply(brief, question, history, context);
   const response = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       question,
+      topicId: brief.id,
+      topicTitle: brief.shortTitle || brief.title,
       currentQuestion: brief.question,
+      topicSummary: context.topicSummary || '',
+      conversation: (context.conversation || []).slice(-10),
       history: history.map(item => item.question),
       claims: brief.claims.map(claim => {
         const source = brief.sources.find(item => item.id === claim.sourceId);

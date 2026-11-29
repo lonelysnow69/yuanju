@@ -124,7 +124,13 @@ test('LAN address discovery only returns IPv4 address strings', () => {
 test('direct file opening shows a localhost instruction instead of a blank page', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(html, /window\.location\.protocol === 'file:'/);
-  assert.match(html, /http:\/\/localhost:4173\//);
+  assert.match(html, /dist-standalone\/前提-直接打开\.html/);
+});
+
+test('one-click launcher starts the local demo', () => {
+  const launcher = fs.readFileSync(path.join(__dirname, '..', '启动前提.bat'), 'utf8');
+  assert.match(launcher, /pnpm start/);
+  assert.match(launcher, /localhost:4173/);
 });
 
 test('standalone build is configured as a single HTML handoff', () => {

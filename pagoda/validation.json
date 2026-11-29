@@ -1,0 +1,243 @@
+{
+  "checks": [
+    {
+      "check": "Seven storeys and eight complete radial facades",
+      "result": "PASS"
+    },
+    {
+      "check": "L1 jade piers exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "L1 gold joinery exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 1 curved gold deck exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 1 individual tile ridges exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 1 hanging bells exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 1 jade wind pendants exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 1 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "L2 jade piers exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "L2 gold joinery exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 2 curved gold deck exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 2 individual tile ridges exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 2 hanging bells exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 2 jade wind pendants exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 2 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "L3 jade piers exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "L3 gold joinery exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 3 curved gold deck exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 3 individual tile ridges exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 3 hanging bells exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 3 jade wind pendants exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 3 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "L4 jade piers exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "L4 gold joinery exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 4 curved gold deck exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 4 individual tile ridges exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 4 hanging bells exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 4 jade wind pendants exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 4 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "L5 jade piers exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "L5 gold joinery exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 5 curved gold deck exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 5 individual tile ridges exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 5 hanging bells exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 5 jade wind pendants exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 5 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "L6 jade piers exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "L6 gold joinery exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 6 curved gold deck exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 6 individual tile ridges exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 6 hanging bells exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 6 jade wind pendants exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 6 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "L7 jade piers exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "L7 gold joinery exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 7 curved gold deck exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 7 individual tile ridges exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 7 hanging bells exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 7 jade wind pendants exists with assigned material",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 7 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "Four inspection cameras",
+      "result": "PASS"
+    },
+    {
+      "check": "Full three dimensional golden aura",
+      "result": "PASS"
+    },
+    {
+      "check": "Turntable animation present",
+      "result": "PASS"
+    },
+    {
+      "check": "No missing external images",
+      "result": "PASS"
+    },
+    {
+      "check": "Every mesh coordinate is finite",
+      "result": "PASS"
+    },
+    {
+      "check": "Detailed geometry exceeds 500k vertices",
+      "result": "PASS"
+    },
+    {
+      "check": "Gold is metallic",
+      "result": "PASS"
+    },
+    {
+      "check": "Jade has procedural marble texture",
+      "result": "PASS"
+    },
+    {
+      "check": "Seven floors do not rely on reference image planes",
+      "result": "PASS"
+    }
+  ],
+  "object_count": 131,
+  "vertices": 1062893,
+  "blender": "5.3.0"
+}

@@ -23,13 +23,15 @@ export function AiAssistantPanel({
   onOpenChange,
   brief,
   history,
-  summaryRequest
+  summaryRequest,
+  visualMode = 'minimal'
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   brief: PresetBrief;
   history: SearchHistoryItem[];
   summaryRequest: SummaryRequest;
+  visualMode?: 'minimal' | 'fun';
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeBrief, setActiveBrief] = useState(brief);
@@ -120,7 +122,7 @@ export function AiAssistantPanel({
     <>
       <button
         type="button"
-        className="fixed bottom-5 left-5 z-[64] grid h-14 w-14 place-items-center rounded-full border border-white/30 bg-[linear-gradient(145deg,#171923,#4f46e5)] text-white shadow-[0_18px_45px_rgba(49,46,129,.35)] transition duration-300 hover:-translate-y-1 hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200"
+        className={cn('fixed bottom-5 left-5 z-[64] grid h-14 w-14 place-items-center rounded-full border border-white/30 text-white transition duration-300 hover:-translate-y-1 hover:scale-105 focus-visible:outline-none focus-visible:ring-4', visualMode === 'fun' ? 'bg-[radial-gradient(circle_at_35%_30%,#5bcbb0,#173c3b_68%)] shadow-[0_18px_45px_rgba(27,101,88,.45)] focus-visible:ring-amber-200' : 'bg-[linear-gradient(145deg,#171923,#4f46e5)] shadow-[0_18px_45px_rgba(49,46,129,.35)] focus-visible:ring-indigo-200')}
         aria-label="打开 AI 助手"
         onClick={() => onOpenChange(true)}
       >
@@ -131,7 +133,7 @@ export function AiAssistantPanel({
       <div className={cn('fixed inset-0 top-20 z-[70] transition', open ? 'pointer-events-auto' : 'pointer-events-none')} aria-hidden={!open}>
         <button type="button" aria-label="关闭 AI 助手遮罩" className={cn('absolute inset-0 bg-slate-950/20 backdrop-blur-[1px] transition-opacity', open ? 'opacity-100' : 'opacity-0')} onClick={() => onOpenChange(false)} />
         <aside
-          className={cn('absolute inset-y-0 left-0 flex w-full max-w-[27rem] flex-col border-r border-white/70 bg-[#f8f9fd]/95 shadow-[24px_0_70px_rgba(30,41,59,.2)] backdrop-blur-xl transition-transform duration-300', open ? 'translate-x-0' : '-translate-x-full')}
+          className={cn('absolute left-0 flex w-full max-w-[27rem] flex-col border-r border-white/70 shadow-[24px_0_70px_rgba(30,41,59,.2)] backdrop-blur-xl transition-transform duration-300', visualMode === 'fun' ? 'fun-ai-scroll-panel inset-y-4 ml-4 overflow-hidden rounded-[1.6rem] border-[#9a6b36]/70 bg-[#f2dfb8]/95' : 'inset-y-0 bg-[#f8f9fd]/95', open ? 'translate-x-0' : '-translate-x-[120%]')}
           role="dialog"
           aria-modal="true"
           aria-label="AI 对话助手"

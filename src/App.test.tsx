@@ -21,6 +21,65 @@ describe('App', () => {
     render(<App />);
   }
 
+  it('switches between minimal and immersive cultivation modes without changing routes', () => {
+    renderApp();
+
+    expect(screen.getByRole('radio', { name: '极简模式' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('radio', { name: '趣味模式' }));
+
+    expect(screen.getByRole('radio', { name: '趣味模式' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('region', { name: '趣味问道搜索' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '问道塔' })).toHaveAttribute('aria-current', 'page');
+    expect(window.localStorage.getItem('qian-ti-visual-mode-v1')).toBe('fun');
+
+    fireEvent.click(screen.getByRole('radio', { name: '极简模式' }));
+    expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+  });
+
+  it('shows live speech, scroll briefs and the elder AI control in fun search mode', () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('radio', { name: '趣味模式' }));
+
+    fireEvent.change(screen.getByRole('textbox', { name: '输入问题' }), { target: { value: '月下如何选择旅行镜头？' } });
+    expect(screen.getByTestId('cultivator-question')).toHaveTextContent('月下如何选择旅行镜头？');
+    expect(screen.getByRole('region', { name: '趣味问道搜索' }).querySelector('.fun-tower-awake')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /老人代答/ })).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByRole('switch', { name: /老人代答/ }));
+    expect(screen.getByRole('switch', { name: /老人代答/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getAllByRole('article').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: '收卷入塔' }));
+    expect(screen.getByText('典籍已归塔，塔轮正在复位')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '再展典籍' }));
+    expect(screen.getAllByRole('button', { name: /收藏典籍：/ }).length).toBeGreaterThan(0);
+  });
+
+  it('uses tower building and nine-story ranking interactions in fun mode', async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('radio', { name: '趣味模式' }));
+    fireEvent.click(screen.getByRole('button', { name: '筑塔寻脉' }));
+
+    const builder = await screen.findByRole('region', { name: '趣味关键词筑塔' });
+    fireEvent.change(within(builder).getByRole('textbox', { name: '输入根关键词' }), { target: { value: '古建筑' } });
+    fireEvent.click(within(builder).getByRole('button', { name: /铸新塔/ }));
+    expect(within(builder).getAllByText('古建筑', { selector: 'h2' }).length).toBeGreaterThan(0);
+    expect(within(builder).getByRole('button', { name: /核心原理/ })).toBeInTheDocument();
+    fireEvent.click(within(builder).getByRole('button', { name: /核心原理/ }));
+    expect(within(builder).getByRole('button', { name: /作用过程/ })).toBeInTheDocument();
+    fireEvent.doubleClick(within(builder).getByRole('button', { name: /第2层：核心原理/ }));
+    expect(screen.getByRole('dialog', { name: /核心原理塔内典籍/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '推门出塔' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '九霄问榜' }));
+    const ranking = await screen.findByRole('region', { name: '九霄问榜' });
+    expect(within(ranking).getAllByRole('button', { name: /第\d+问：/ })).toHaveLength(9);
+    const firstQuestion = within(ranking).getAllByRole('button', { name: /第\d+问：/ })[0];
+    fireEvent.click(firstQuestion);
+    expect(screen.getByRole('textbox', { name: '输入问题' })).not.toHaveValue('');
+    expect(screen.getByRole('button', { name: '启塔寻卷' })).toBeEnabled();
+  });
+
   it('shows four layered cases and switches the active brief', async () => {
     renderApp();
 

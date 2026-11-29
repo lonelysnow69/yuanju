@@ -34,6 +34,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { KeywordExplorer } from '@/components/KeywordExplorer';
 import { AiAssistantPanel } from '@/components/AiAssistantPanel';
+import { FunExploreScene, FunKeywordScene, FunSearchScene } from '@/components/FunMode';
 import { cn } from '@/lib/utils';
 import {
   BriefClaim,
@@ -109,6 +110,9 @@ const caseIcons = {
 const delay = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
 type AppPage = 'search' | 'explore' | 'keywords';
+type VisualMode = 'minimal' | 'fun';
+
+const VISUAL_MODE_KEY = 'qian-ti-visual-mode-v1';
 
 const pagePaths: Record<AppPage, string> = { search: '/', explore: '/explore', keywords: '/keyword-explore' };
 
@@ -312,6 +316,7 @@ function CaseDeck({ items, activeId, onSelect }: CaseDeckProps) {
 
 function App() {
   const [page, setPage] = useState<AppPage>(() => pageFromPath(window.location.pathname));
+  const [visualMode, setVisualMode] = useState<VisualMode>(() => window.localStorage.getItem(VISUAL_MODE_KEY) === 'fun' ? 'fun' : 'minimal');
   const [cases, setCases] = useState<PresetBrief[]>(bundledCases);
   const [brief, setBrief] = useState<PresetBrief>(bundledCases[0]);
   const [question, setQuestion] = useState('');
@@ -445,6 +450,12 @@ function App() {
       window.history.pushState({}, '', pagePaths[nextPage]);
     }
     setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function changeVisualMode(nextMode: VisualMode) {
+    setVisualMode(nextMode);
+    window.localStorage.setItem(VISUAL_MODE_KEY, nextMode);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -599,29 +610,39 @@ function App() {
           </div>
         </div>
       )}
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/70 bg-[#f6f7fb]/90 shadow-[0_8px_28px_rgba(30,41,59,.06)] backdrop-blur-xl">
-        <div className="mx-auto grid h-20 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-5 md:px-8">
+      <header data-visual-mode={visualMode} className={cn('fixed inset-x-0 top-0 z-50 border-b shadow-[0_8px_28px_rgba(30,41,59,.06)] backdrop-blur-xl transition-colors', visualMode === 'fun' ? 'border-amber-200/20 bg-[#101a24]/90 text-amber-50' : 'border-white/70 bg-[#f6f7fb]/90')}>
+        <div className="mx-auto grid h-20 max-w-[90rem] grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:px-5 md:px-8">
           <button type="button" className="flex items-center gap-3" aria-label="前提首页" onClick={() => navigateTo('search')}>
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#171821] text-white shadow-lg shadow-indigo-950/10"><Fingerprint className="h-5 w-5" /></span>
+            <span className={cn('grid h-11 w-11 place-items-center rounded-2xl text-white shadow-lg', visualMode === 'fun' ? 'bg-[linear-gradient(145deg,#c9903c,#6f421e)] shadow-amber-950/30' : 'bg-[#171821] shadow-indigo-950/10')}><Fingerprint className="h-5 w-5" /></span>
             <strong className="hidden text-lg tracking-tight sm:block">前提</strong>
           </button>
-          <nav className="flex items-center gap-1 rounded-full border border-white bg-slate-100/80 p-1.5 shadow-[0_10px_30px_rgba(30,41,59,.08)]" aria-label="主导航">
-            {([['search', '搜索'], ['keywords', '关键词探索'], ['explore', '热门探索']] as const).map(([target, label]) => (
+          <div className="flex min-w-0 items-center justify-center gap-2 sm:gap-4">
+            <div className={cn('mode-switch hidden items-center rounded-full border p-1 shadow-inner md:flex', visualMode === 'fun' ? 'border-amber-300/20 bg-black/20' : 'border-slate-200 bg-white/70')} role="radiogroup" aria-label="页面风格模式">
+              <button type="button" role="radio" aria-checked={visualMode === 'fun'} className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', visualMode === 'fun' ? 'bg-amber-500/20 text-amber-100 shadow-sm' : 'text-slate-500 hover:text-slate-900')} onClick={() => changeVisualMode('fun')}>趣味模式</button>
+              <button type="button" role="radio" aria-checked={visualMode === 'minimal'} className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', visualMode === 'minimal' ? 'bg-[#171821] text-white shadow-sm' : 'text-amber-100/55 hover:text-amber-100')} onClick={() => changeVisualMode('minimal')}>极简模式</button>
+            </div>
+          <nav className={cn('flex items-center gap-1 rounded-full border p-1.5 shadow-[0_10px_30px_rgba(30,41,59,.08)]', visualMode === 'fun' ? 'border-amber-300/15 bg-black/20' : 'border-white bg-slate-100/80')} aria-label="主导航">
+            {([['search', visualMode === 'fun' ? '问道塔' : '搜索'], ['keywords', visualMode === 'fun' ? '筑塔寻脉' : '关键词探索'], ['explore', visualMode === 'fun' ? '九霄问榜' : '热门探索']] as const).map(([target, label]) => (
               <button
                 key={target}
                 type="button"
                 aria-current={page === target ? 'page' : undefined}
-                className={cn('whitespace-nowrap rounded-full px-2.5 py-2.5 text-xs font-semibold transition sm:px-5 sm:text-base', page === target ? 'bg-[#171821] text-white shadow-md shadow-slate-900/15' : 'text-slate-500 hover:bg-white hover:text-slate-950')}
+                className={cn('whitespace-nowrap rounded-full px-2.5 py-2.5 text-xs font-semibold transition sm:px-5 sm:text-base', page === target ? (visualMode === 'fun' ? 'bg-[linear-gradient(145deg,#d39a49,#7a461f)] text-amber-50 shadow-md shadow-amber-950/30' : 'bg-[#171821] text-white shadow-md shadow-slate-900/15') : (visualMode === 'fun' ? 'text-amber-100/55 hover:bg-white/5 hover:text-amber-50' : 'text-slate-500 hover:bg-white hover:text-slate-950'))}
                 onClick={() => navigateTo(target)}
               >{label}</button>
             ))}
           </nav>
+          </div>
           <Button variant="ghost" size="sm" aria-label={`我的${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">我的</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
         </div>
       </header>
 
       <main className="pt-20">
-        {page === 'search' && <section className="relative isolate min-h-[calc(100vh-5rem)] border-b border-border/70">
+        {visualMode === 'fun' && page === 'search' && <FunSearchScene question={question} setQuestion={setQuestion} loading={loading} stage={stage} brief={brief} aiSummaryEnabled={aiSummaryEnabled} onToggleAi={() => setAiSummaryEnabled(enabled => !enabled)} onGenerate={generateBrief} onOpenAssistant={() => setAiAssistantOpen(true)} onToggleFavorite={toggleClaimFavorite} isFavorite={claim => library.favorites.some(item => item.caseId === brief.id && item.claimId === claim.id)} />}
+        {visualMode === 'fun' && page === 'keywords' && <FunKeywordScene cases={cases} />}
+        {visualMode === 'fun' && page === 'explore' && <FunExploreScene data={exploreData} board={selectedExploreBoard} onSelectBoard={setActiveExploreBoard} onQuestion={prefillQuestion} />}
+
+        {visualMode === 'minimal' && page === 'search' && <section className="relative isolate min-h-[calc(100vh-5rem)] border-b border-border/70">
           <div className="hero-grid absolute inset-0 -z-20" />
           <div className="absolute -left-32 top-16 -z-10 h-80 w-80 rounded-full bg-violet-300/25 blur-3xl" />
           <div className="absolute -right-20 bottom-0 -z-10 h-96 w-96 rounded-full bg-lime-200/35 blur-3xl" />
@@ -670,7 +691,7 @@ function App() {
           </div>
         </section>}
 
-        {page === 'explore' && <section className="relative min-h-[calc(100vh-5rem)] overflow-hidden bg-[#171923] text-white" aria-label="探索热榜">
+        {visualMode === 'minimal' && page === 'explore' && <section className="relative min-h-[calc(100vh-5rem)] overflow-hidden bg-[#171923] text-white" aria-label="探索热榜">
           <div className="absolute -left-32 top-12 h-80 w-80 rounded-full bg-indigo-600/20 blur-3xl" />
           <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl" />
           <div className="relative mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
@@ -766,9 +787,9 @@ function App() {
           </div>
         </section>}
 
-        {page === 'keywords' && <KeywordExplorer cases={cases} />}
+        {visualMode === 'minimal' && page === 'keywords' && <KeywordExplorer cases={cases} />}
 
-        {page === 'search' && <>
+        {visualMode === 'minimal' && page === 'search' && <>
         <section id="brief" className="scroll-mt-20 min-h-[calc(100vh-5rem)] border-b border-border bg-white/65">
           <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
             <div className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
@@ -896,7 +917,7 @@ function App() {
         </>}
       </main>
 
-      <footer className="border-t border-border bg-white">
+      <footer className={cn('border-t', visualMode === 'fun' ? 'border-amber-200/10 bg-[#07151b] text-amber-50' : 'border-border bg-white')}>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 py-6 md:px-8">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#171821] text-white"><Fingerprint className="h-4 w-4" /></span>
           <strong className="text-slate-950">前提</strong>
@@ -909,6 +930,7 @@ function App() {
         brief={brief}
         history={library.history}
         summaryRequest={summaryChatRequest}
+        visualMode={visualMode}
       />
 
       <Sheet open={profileOpen} onOpenChange={setProfileOpen}>

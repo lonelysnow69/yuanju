@@ -15,8 +15,8 @@ import {
   saveKeywordTrees
 } from '@/lib/keywordExplore';
 import { cn } from '@/lib/utils';
+import { Pagoda3D } from '@/components/Pagoda3D';
 import pagodaImage from '@/assets/fun/golden-pagoda-nine-final.png';
-import searchPagodaImage from '@/assets/fun/golden-pagoda-nine.png';
 import cultivatorImage from '@/assets/fun/cultivator.png';
 import keeperImage from '@/assets/fun/tower-keeper.png';
 
@@ -134,7 +134,7 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
       <div className="fun-search-stage">
         <div className="fun-search-tower-wrap">
           <span className="fun-vertical-seal">问<br />道<br />藏<br />经<br />塔</span>
-          <AncientTower layers={7} image={searchPagodaImage} active={active || towerSeeking || (!scrollsOpen && brief.claims.length > 0)} className={towerSeeking || loading ? 'fun-tower-seeking' : ''} />
+          <Pagoda3D levels={7} autoRotate={active || towerSeeking || loading} rotation={{ x: -4, y: -18 }} className="fun-search-pagoda" ariaLabel="七层问道塔三维模型" />
         </div>
         <Cultivator question={question.trim()} />
         <TowerKeeper enabled={aiSummaryEnabled} question={question} onToggle={onToggleAi} onOpen={onOpenAssistant} />
@@ -199,25 +199,20 @@ type DimensionalTowerProps = {
   name: string;
   activeNodeId?: string;
   compact?: boolean;
+  rotation?: PagodaRotation;
   onSelect?: (node: KeywordNode) => void;
   onEnter?: (node: KeywordNode) => void;
   onPointerDown?: (event: PointerEvent) => void;
 };
 
-function DimensionalTower({ path, name, activeNodeId, compact = false, onSelect, onEnter, onPointerDown }: DimensionalTowerProps) {
+type PagodaRotation = { x: number; y: number };
+
+function DimensionalTower({ path, name, activeNodeId, compact = false, rotation = { x: -5, y: -14 }, onSelect, onEnter, onPointerDown }: DimensionalTowerProps) {
   return (
     <div className={cn('fun-dimensional-tower', compact && 'is-compact')} data-levels={path.length} style={{ '--path-count': path.length } as React.CSSProperties}>
       <div className="fun-dimensional-name">{name}</div>
-      <div className="fun-dimensional-finial"><i /><i /><i /></div>
-      <div className="fun-dimensional-storeys">
-        {[...path].reverse().map((node, reverseIndex) => {
-          const style = { '--storey-order': reverseIndex, '--storey-depth': path.length - reverseIndex } as React.CSSProperties;
-          const faces = <><span className="fun-dimensional-roof roof-top" /><span className="fun-dimensional-roof roof-bottom" /><span className="fun-dimensional-face face-front"><strong>{node.label}</strong><i /></span><span className="fun-dimensional-face face-back"><strong>{node.label}</strong><i /></span><span className="fun-dimensional-face face-left"><i /></span><span className="fun-dimensional-face face-right"><i /></span></>;
-          if (compact) return <div key={node.id} className="fun-dimensional-storey" style={style}>{faces}</div>;
-          return <button key={node.id} type="button" className={cn('fun-dimensional-storey', node.id === activeNodeId && 'active')} style={style} onPointerDown={onPointerDown} onClick={event => { event.stopPropagation(); onSelect?.(node); }} onDoubleClick={event => { event.stopPropagation(); onEnter?.(node); }} aria-label={`第${path.length - reverseIndex}层：${node.label}，双击进入塔内`}>{faces}</button>;
-        })}
-      </div>
-      <div className="fun-dimensional-base"><i /></div>
+      <Pagoda3D levels={path.length} labels={path.map(node => node.label)} compact={compact} rotation={rotation} ariaLabel={`${name}三维宝塔，共${path.length}层`} />
+      {!compact && <div className="fun-dimensional-storeys">{[...path].reverse().map((node, reverseIndex) => <button key={node.id} type="button" className={cn('fun-dimensional-storey', node.id === activeNodeId && 'active')} style={{ '--storey-order': reverseIndex, '--storey-depth': path.length - reverseIndex } as React.CSSProperties} onPointerDown={onPointerDown} onClick={event => { event.stopPropagation(); onSelect?.(node); }} onDoubleClick={event => { event.stopPropagation(); onEnter?.(node); }} aria-label={`第${path.length - reverseIndex}层：${node.label}，双击进入塔内`}><span>{node.label}</span></button>)}</div>}
     </div>
   );
 }
@@ -343,7 +338,7 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
       <div className="fun-tower-archive" aria-label="浮空塔群">
         {backgroundTrees.map((tree, index) => (
           <button key={tree.id} type="button" className={cn('fun-background-tower', dissolvingId === tree.id && 'fun-tower-dissolve')} style={{ '--archive-index': index, '--archive-depth': `${1 - index * .11}` } as React.CSSProperties} onClick={() => activateTree(tree)} aria-label={`移至前方：${tree.name}`}>
-            <DimensionalTower compact path={rememberedTreePath(tree)} name={tree.name} /><span className="fun-history-tower-name">{tree.name}</span>
+            <DimensionalTower compact path={rememberedTreePath(tree)} name={tree.name} rotation={{ x: -5, y: -18 + index * 11 }} /><span className="fun-history-tower-name">{tree.name}</span>
           </button>
         ))}
       </div>
@@ -357,9 +352,9 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
         </aside>
 
         <div className="fun-tower-canvas" onPointerDown={event => pointerDown(event, 'scene')} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="可拖拽观察的宝塔画布">
-          <div className="fun-scene-ring" style={{ transform: `rotateX(${sceneRotation.x}deg) rotateY(${sceneRotation.y}deg)` }}>
+          <div className="fun-scene-ring">
             <div className={cn('fun-active-path-tower', growing && 'fun-tower-growing', dissolvingId === activeTree.id && 'fun-tower-dissolve')} data-x={Math.round(towerPosition.x)} data-y={Math.round(towerPosition.y)} style={{ transform: `translate3d(${towerPosition.x}px,${towerPosition.y}px,0)`, '--path-count': path.length } as React.CSSProperties} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }}>
-              <DimensionalTower path={path} name={activeTree.name} activeNodeId={activeNode?.id} onSelect={node => rememberNode(node.id)} onEnter={node => setChamberNodeId(node.id)} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }} />
+              <DimensionalTower path={path} name={activeTree.name} activeNodeId={activeNode?.id} rotation={sceneRotation} onSelect={node => rememberNode(node.id)} onEnter={node => setChamberNodeId(node.id)} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }} />
               {growing && <ParticleField mode="gather" />}
               {dissolvingId === activeTree.id && <ParticleField mode="scatter" />}
             </div>

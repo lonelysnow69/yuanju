@@ -45,13 +45,12 @@ describe('App', () => {
     expect(screen.getByTestId('cultivator-question')).toHaveTextContent('月下如何选择旅行镜头？');
     expect(screen.getByAltText('问道者')).toBeInTheDocument();
     expect(screen.getByAltText('守塔老人')).toBeInTheDocument();
-    const fixedSearchTower = screen.getByRole('region', { name: '趣味问道搜索' }).querySelector('.fun-search-tower-wrap .fun-tower');
-    expect(fixedSearchTower).toHaveAttribute('data-layers', '7');
-    expect(fixedSearchTower?.querySelector('.fun-tower-master')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: '趣味问道搜索' }).querySelector('.fun-tower-awake')).toBeInTheDocument();
+    const fixedSearchTower = screen.getByRole('img', { name: '七层问道塔三维模型' });
+    expect(fixedSearchTower).toHaveAttribute('data-levels', '7');
+    expect(fixedSearchTower).toHaveClass('pagoda-3d');
     const questionInput = screen.getByRole('textbox', { name: '输入问题' });
     fireEvent.focus(questionInput);
-    expect(fixedSearchTower).toHaveClass('fun-tower-seeking');
+    expect(fixedSearchTower).toHaveAttribute('data-auto-rotate', 'true');
     expect(screen.getByRole('switch', { name: '守塔人解惑' })).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(screen.getByRole('switch', { name: '守塔人解惑' }));
     expect(screen.getByRole('switch', { name: '守塔人解惑' })).toHaveAttribute('aria-checked', 'true');

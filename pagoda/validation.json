@@ -33,6 +33,14 @@
       "result": "PASS"
     },
     {
+      "check": "Roof 1 uses separate solid scroll geometry",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 1 scrolls are closed solids with no boundary edges",
+      "result": "PASS"
+    },
+    {
       "check": "L2 jade piers exists with assigned material",
       "result": "PASS"
     },
@@ -58,6 +66,14 @@
     },
     {
       "check": "Roof 2 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 2 uses separate solid scroll geometry",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 2 scrolls are closed solids with no boundary edges",
       "result": "PASS"
     },
     {
@@ -89,6 +105,14 @@
       "result": "PASS"
     },
     {
+      "check": "Roof 3 uses separate solid scroll geometry",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 3 scrolls are closed solids with no boundary edges",
+      "result": "PASS"
+    },
+    {
       "check": "L4 jade piers exists with assigned material",
       "result": "PASS"
     },
@@ -114,6 +138,14 @@
     },
     {
       "check": "Roof 4 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 4 uses separate solid scroll geometry",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 4 scrolls are closed solids with no boundary edges",
       "result": "PASS"
     },
     {
@@ -145,6 +177,14 @@
       "result": "PASS"
     },
     {
+      "check": "Roof 5 uses separate solid scroll geometry",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 5 scrolls are closed solids with no boundary edges",
+      "result": "PASS"
+    },
+    {
       "check": "L6 jade piers exists with assigned material",
       "result": "PASS"
     },
@@ -173,6 +213,14 @@
       "result": "PASS"
     },
     {
+      "check": "Roof 6 uses separate solid scroll geometry",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 6 scrolls are closed solids with no boundary edges",
+      "result": "PASS"
+    },
+    {
       "check": "L7 jade piers exists with assigned material",
       "result": "PASS"
     },
@@ -198,6 +246,50 @@
     },
     {
       "check": "Roof 7 has bells in all eight sectors",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 7 uses separate solid scroll geometry",
+      "result": "PASS"
+    },
+    {
+      "check": "Roof 7 scrolls are closed solids with no boundary edges",
+      "result": "PASS"
+    },
+    {
+      "check": "Every successive roof is narrower",
+      "result": "PASS"
+    },
+    {
+      "check": "Top to bottom roof width ratio follows reference taper",
+      "result": "PASS"
+    },
+    {
+      "check": "Entrance floor is taller than upper floors",
+      "result": "PASS"
+    },
+    {
+      "check": "Gold uses softer crafted reflections",
+      "result": "PASS"
+    },
+    {
+      "check": "Stone has low metallic response",
+      "result": "PASS"
+    },
+    {
+      "check": "Aura includes a separate translucent envelope",
+      "result": "PASS"
+    },
+    {
+      "check": "Sculpted relief density increased",
+      "result": "PASS"
+    },
+    {
+      "check": "Upper windows have physical turquoise glazing",
+      "result": "PASS"
+    },
+    {
+      "check": "Crown roof has a closed cap visible from above",
       "result": "PASS"
     },
     {
@@ -237,7 +329,18 @@
       "result": "PASS"
     }
   ],
-  "object_count": 131,
-  "vertices": 1062893,
-  "blender": "5.3.0"
+  "object_count": 149,
+  "vertices": 1655179,
+  "blender": "5.3.0",
+  "roof_widths_bottom_to_top": [
+    8.5,
+    8.034000396728516,
+    7.567999839782715,
+    7.1020002365112305,
+    6.636000156402588,
+    6.170000076293945,
+    5.703999996185303
+  ],
+  "top_bottom_width_ratio": 0.6710588230806238,
+  "entrance_upper_floor_height_ratio": 1.2000002000715588
 }

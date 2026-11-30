@@ -897,7 +897,7 @@ function App() {
                 <div className="mt-5 flex gap-2" aria-hidden="true"><span className="h-1.5 w-12 rounded-full bg-white" /><span className="h-1.5 w-5 rounded-full bg-lime-300" /><span className="h-1.5 w-2 rounded-full bg-white/35" /></div>
               </div>
             </div>
-            <div className="mt-4 space-y-3 lg:mt-0">
+            <div className="mt-4 space-y-3 lg:mt-0" data-testid="follow-up-list" data-question-count={followUpQuestions.length}>
               {followUpQuestions.map((item, index) => (
                 <button
                   key={item.question}

@@ -25,6 +25,13 @@ const BLENDER_STOREY_SPACING = 1.63;
 const LAYER_SPIN_SPEED = .48;
 let pagodaTemplatePromise: Promise<THREE.Group> | null = null;
 
+export function auraRadiusEnvelope(progress: number) {
+  const clamped = THREE.MathUtils.clamp(progress, 0, 1);
+  const tipProgress = THREE.MathUtils.smoothstep(clamped, .8, 1);
+  const lowerEnvelope = THREE.MathUtils.lerp(.68, .48, Math.min(1, clamped / .8));
+  return lowerEnvelope * (1 - tipProgress);
+}
+
 function loadPagodaTemplate() {
   if (pagodaTemplatePromise) return pagodaTemplatePromise;
   pagodaTemplatePromise = new Promise((resolve, reject) => {
@@ -58,24 +65,25 @@ function createFittedAura(size: THREE.Vector3, compact: boolean) {
   aura.userData.generatedAura = true;
   if (compact) return aura;
 
-  const helixPoints = (phase: number, turns: number, radiusScale = 1) => Array.from({ length: 201 }, (_, index) => {
-    const progress = index / 200;
+  const helixPoints = (phase: number, turns: number, radiusScale = 1) => Array.from({ length: 241 }, (_, index) => {
+    const progress = index / 240;
     const angle = phase + progress * Math.PI * 2 * turns;
-    const breathing = .96 + Math.sin(progress * Math.PI * 6) * .04;
+    const radiusEnvelope = auraRadiusEnvelope(progress) * radiusScale;
     return new THREE.Vector3(
-      Math.cos(angle) * size.x * .5 * breathing * radiusScale,
-      (progress - .5) * size.y * .86,
-      Math.sin(angle) * size.x * .3 * radiusScale
+      Math.cos(angle) * size.x * radiusEnvelope,
+      THREE.MathUtils.lerp(-size.y * .47, size.y * .515, progress),
+      Math.sin(angle) * Math.max(size.z * .7, size.x * .42) * radiusEnvelope
     );
   });
-  const primaryCurve = new THREE.CatmullRomCurve3(helixPoints(0, 2.45));
-  const secondaryCurve = new THREE.CatmullRomCurve3(helixPoints(Math.PI, 1.72, .94));
+  const primaryCurve = new THREE.CatmullRomCurve3(helixPoints(0, 2.85));
+  const secondaryCurve = new THREE.CatmullRomCurve3(helixPoints(Math.PI * .72, 2.3, 1.06));
 
   const glowGeometry = new THREE.TubeGeometry(primaryCurve, 240, Math.max(.035, size.x * .025), 8, false);
   const glowMaterial = new THREE.MeshBasicMaterial({
     color: 0xff8a24,
     transparent: true,
     opacity: .2,
+    depthTest: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     toneMapped: false
@@ -89,6 +97,7 @@ function createFittedAura(size: THREE.Vector3, compact: boolean) {
     color: 0xffc85a,
     transparent: true,
     opacity: .9,
+    depthTest: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     toneMapped: false
@@ -102,6 +111,7 @@ function createFittedAura(size: THREE.Vector3, compact: boolean) {
     color: 0xffa733,
     transparent: true,
     opacity: .62,
+    depthTest: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     toneMapped: false
@@ -137,16 +147,14 @@ function createFittedAura(size: THREE.Vector3, compact: boolean) {
   particles.renderOrder = 8;
   particles.userData.generatedAura = true;
 
-  const crownHaloGeometry = new THREE.TorusGeometry(1, .018, 7, 96);
-  const crownHaloMaterial = new THREE.MeshBasicMaterial({ color: 0xffc04c, transparent: true, opacity: .62, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-  const crownHalo = new THREE.Mesh(crownHaloGeometry, crownHaloMaterial);
-  crownHalo.rotation.x = Math.PI / 2;
-  crownHalo.scale.set(size.x * .42, size.x * .25, 1);
-  crownHalo.position.y = size.y * .39;
-  crownHalo.renderOrder = 7;
-  crownHalo.userData.generatedAura = true;
+  const tipGlowGeometry = new THREE.SphereGeometry(Math.max(.028, size.x * .018), 12, 8);
+  const tipGlowMaterial = new THREE.MeshBasicMaterial({ color: 0xffe8a3, transparent: true, opacity: .95, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const tipGlow = new THREE.Mesh(tipGlowGeometry, tipGlowMaterial);
+  tipGlow.position.y = size.y * .515;
+  tipGlow.renderOrder = 8;
+  tipGlow.userData.generatedAura = true;
 
-  aura.add(glowRibbon, coreRibbon, secondaryRibbon, particles, crownHalo);
+  aura.add(glowRibbon, coreRibbon, secondaryRibbon, particles, tipGlow);
   return aura;
 }
 
@@ -332,7 +340,9 @@ export function Pagoda3D({
       data-layer-spin-speed={LAYER_SPIN_SPEED}
       data-layer-spin-parity="equal"
       data-aura-fit="visible-bounds"
-      data-aura-style="divine-multilayer"
+      data-aura-style="divine-tapered-spire"
+      data-aura-convergence="tower-tip"
+      data-aura-occlusion="depth-tested"
       data-model-status={status}
       role="img"
       aria-label={ariaLabel}

@@ -43,5 +43,24 @@ describe('buildFollowUpQuestions', () => {
     expect(new Set(questions.map(item => normalize(item.question))).size).toBe(3);
     expect(questions.every(item => normalize(item.question) !== '咖啡')).toBe(true);
   });
+
+  it('backfills three questions when an online short title repeats the full question', () => {
+    const currentQuestion = '音量百分比和实际分贝是一回事吗？';
+    const questions = buildFollowUpQuestions({
+      ...bundledCases[0],
+      question: currentQuestion,
+      shortTitle: currentQuestion,
+      category: '知乎检索',
+      relatedQuestions: [
+        { question: `${currentQuestion} 有哪些相反观点？`, note: '旧式拼接' },
+        { question: `${currentQuestion} 在什么条件下结论会变化？`, note: '旧式拼接' },
+        { question: `${currentQuestion} 还有哪些信息需要核对？`, note: '旧式拼接' }
+      ]
+    });
+
+    expect(questions).toHaveLength(3);
+    expect(new Set(questions.map(item => normalize(item.question))).size).toBe(3);
+    expect(questions.every(item => !normalize(item.question).includes(normalize(currentQuestion)))).toBe(true);
+  });
 });
 

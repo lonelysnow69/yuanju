@@ -53,7 +53,9 @@ describe('App', () => {
     expect(fixedSearchTower).toHaveAttribute('data-layer-spin-speed', '0.48');
     expect(fixedSearchTower).toHaveAttribute('data-layer-spin-parity', 'equal');
     expect(fixedSearchTower).toHaveAttribute('data-aura-fit', 'visible-bounds');
-    expect(fixedSearchTower).toHaveAttribute('data-aura-style', 'divine-multilayer');
+    expect(fixedSearchTower).toHaveAttribute('data-aura-style', 'divine-tapered-spire');
+    expect(fixedSearchTower).toHaveAttribute('data-aura-convergence', 'tower-tip');
+    expect(fixedSearchTower).toHaveAttribute('data-aura-occlusion', 'depth-tested');
     expect(fixedSearchTower).toHaveAttribute('data-floor-growth', 'bottom');
     expect(fixedSearchTower).toHaveClass('pagoda-3d');
     const questionInput = screen.getByRole('textbox', { name: '输入问题' });
@@ -211,6 +213,15 @@ describe('App', () => {
     expect(frontCaffeineCase).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(frontCaffeineCase);
     expect(await screen.findByRole('heading', { name: '咖啡与睡眠简报' })).toBeInTheDocument();
+  });
+
+  it('always renders three distinct follow-up questions in minimal mode', () => {
+    renderApp();
+
+    const section = screen.getByRole('region', { name: '猜你想问' });
+    const list = within(section).getByTestId('follow-up-list');
+    expect(list).toHaveAttribute('data-question-count', '3');
+    expect(within(list).getAllByRole('button')).toHaveLength(3);
   });
 
   it('keeps every card color distinct and stable while cards move to the front', () => {

@@ -28,5 +28,20 @@ describe('buildFollowUpQuestions', () => {
     expect(questions).toHaveLength(3);
     expect(questions[0].question).toBe(bundledCases[0].relatedQuestions[0].question);
   });
+
+  it('keeps three predictions for a short topic search', () => {
+    const questions = buildFollowUpQuestions({
+      ...bundledCases[0],
+      question: '咖啡',
+      shortTitle: '咖啡',
+      relatedQuestions: [
+        { question: '咖啡有哪些相反观点？', note: '旧式拼接' }
+      ]
+    });
+
+    expect(questions).toHaveLength(3);
+    expect(new Set(questions.map(item => normalize(item.question))).size).toBe(3);
+    expect(questions.every(item => normalize(item.question) !== '咖啡')).toBe(true);
+  });
 });
 

@@ -949,6 +949,12 @@
 }
 .fun-background-tower:active { cursor:grabbing; }
 .fun-active-path-tower { margin-left:clamp(2rem,6vw,6rem); }
+.fun-tower-canvas { pointer-events:none; }
+.fun-scene-control-zone { position:absolute;z-index:1;left:calc(50% + clamp(1rem,3vw,3rem));top:12%;width:min(24rem,46%);height:72%;transform:translateX(-50%);border-radius:46% 46% 38% 38%;pointer-events:auto;cursor:grab;touch-action:none; }
+.fun-scene-control-zone:active { cursor:grabbing; }
+.fun-active-path-tower { pointer-events:none; }
+.fun-tower-drag-zone { position:absolute;z-index:9;left:50%;bottom:8%;width:58%;height:74%;transform:translateX(-50%);border-radius:42% 42% 24% 24%;pointer-events:auto;cursor:move;touch-action:none; }
+.fun-dimensional-storey { pointer-events:auto; }
 .fun-dimensional-storeys {
   transform-style:preserve-3d;
   transform-origin:center center;

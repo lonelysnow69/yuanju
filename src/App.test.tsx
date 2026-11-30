@@ -53,6 +53,7 @@ describe('App', () => {
     expect(fixedSearchTower).toHaveAttribute('data-layer-spin-speed', '0.48');
     expect(fixedSearchTower).toHaveAttribute('data-layer-spin-parity', 'equal');
     expect(fixedSearchTower).toHaveAttribute('data-aura-fit', 'visible-bounds');
+    expect(fixedSearchTower).toHaveAttribute('data-aura-style', 'divine-multilayer');
     expect(fixedSearchTower).toHaveAttribute('data-floor-growth', 'bottom');
     expect(fixedSearchTower).toHaveClass('pagoda-3d');
     const questionInput = screen.getByRole('textbox', { name: '输入问题' });
@@ -88,7 +89,8 @@ describe('App', () => {
     expect(within(builder).getByRole('button', { name: /作用过程/ })).toBeInTheDocument();
     expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-particle-field.is-gather')).toBeInTheDocument();
     const activeTower = within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-active-path-tower') as HTMLElement;
-    fireEvent.pointerDown(activeTower, { pointerId: 1, clientX: 100, clientY: 100 });
+    const towerDragZone = within(builder).getByLabelText('拖动当前塔身');
+    fireEvent.pointerDown(towerDragZone, { pointerId: 1, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(within(builder).getByLabelText('可拖拽观察的宝塔画布'), { pointerId: 1, clientX: 136, clientY: 124 });
     fireEvent.pointerUp(within(builder).getByLabelText('可拖拽观察的宝塔画布'), { pointerId: 1 });
     expect(activeTower).toHaveAttribute('data-x', '108');
@@ -96,7 +98,7 @@ describe('App', () => {
     const builderCanvas = within(builder).getByLabelText('可拖拽观察的宝塔画布');
     const keywordStoreys = builderCanvas.querySelector('.fun-dimensional-storeys') as HTMLElement;
     const originalKeywordTransform = keywordStoreys.style.transform;
-    fireEvent.pointerDown(builderCanvas, { pointerId: 3, clientX: 420, clientY: 260 });
+    fireEvent.pointerDown(within(builder).getByLabelText('环视当前塔'), { pointerId: 3, clientX: 420, clientY: 260 });
     fireEvent.pointerMove(builderCanvas, { pointerId: 3, clientX: 460, clientY: 275 });
     fireEvent.pointerUp(builderCanvas, { pointerId: 3 });
     expect(keywordStoreys.style.transform).not.toBe(originalKeywordTransform);

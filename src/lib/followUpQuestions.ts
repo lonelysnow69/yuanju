@@ -27,7 +27,13 @@ export function buildFollowUpQuestions(brief: PresetBrief): FollowUpQuestion[] {
 
   return candidates.filter(item => {
     const key = normalize(item.question);
-    if (!key || key === current || key.includes(current) || current.includes(key) || seen.has(key)) return false;
+    // Short searches such as “咖啡” or “耳机” are valid topics. Rejecting any
+    // follow-up that contains such a short current query removed every card.
+    // Only treat containment as repetition when the original question is long
+    // enough to represent a complete sentence rather than a topic keyword.
+    const repeatsFullQuestion = current.length >= 8 && key.includes(current);
+    const isCurrentRestated = key === current || (key.length >= 8 && current.includes(key));
+    if (!key || repeatsFullQuestion || isCurrentRestated || seen.has(key)) return false;
     seen.add(key);
     return true;
   }).slice(0, 3);

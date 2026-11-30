@@ -181,6 +181,13 @@ test('ranking pagodas keep one consistent gold color across every board', () => 
   assert.doesNotMatch(css, /\.theme-(?:tech|health|daily) \.fun-nine-tower>\.fun-tower/);
 });
 
+test('tower scene only captures pointer input inside the focused control zones', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.css'), 'utf8');
+  assert.match(css, /\.fun-tower-canvas \{ pointer-events:none; \}/);
+  assert.match(css, /\.fun-scene-control-zone \{[^}]*pointer-events:auto;/);
+  assert.match(css, /\.fun-tower-drag-zone \{[^}]*pointer-events:auto;/);
+});
+
 test('built assets are served with browser-executable MIME types', () => {
   assert.equal(mimeFor('index.html'), 'text/html; charset=utf-8');
   assert.equal(mimeFor('assets/app.js'), 'text/javascript; charset=utf-8');

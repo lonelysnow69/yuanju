@@ -477,15 +477,17 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
           <ol>{path.map((node, index) => <li key={node.id}><button type="button" className={node.id === activeNode?.id ? 'active' : ''} onClick={() => rememberNode(node.id)}><span>{index + 1}</span>{node.label}</button></li>)}</ol>
         </aside>
 
-        <div className="fun-tower-canvas" onPointerDown={event => pointerDown(event, 'scene')} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="可拖拽观察的宝塔画布">
+        <div className="fun-tower-canvas" onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="可拖拽观察的宝塔画布">
           <div className="fun-scene-ring">
-            <div className={cn('fun-active-path-tower', growing && 'fun-tower-growing', dissolvingId === activeTree.id && 'fun-tower-dissolve')} data-x={Math.round(towerPosition.x)} data-y={Math.round(towerPosition.y)} style={{ transform: `translate3d(${towerPosition.x}px,${towerPosition.y}px,0)`, '--path-count': path.length } as React.CSSProperties} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }}>
+            <div className="fun-scene-control-zone" aria-label="环视当前塔" onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'scene'); }} />
+            <div className={cn('fun-active-path-tower', growing && 'fun-tower-growing', dissolvingId === activeTree.id && 'fun-tower-dissolve')} data-x={Math.round(towerPosition.x)} data-y={Math.round(towerPosition.y)} style={{ transform: `translate3d(${towerPosition.x}px,${towerPosition.y}px,0)`, '--path-count': path.length } as React.CSSProperties}>
+              <div className="fun-tower-drag-zone" aria-label="拖动当前塔身" onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }} />
               <DimensionalTower path={path} name={activeTree.name} activeNodeId={activeNode?.id} rotation={sceneRotation} onSelect={node => rememberNode(node.id)} onEnter={node => setChamberNodeId(node.id)} onPointerDown={event => { event.stopPropagation(); pointerDown(event, 'tower'); }} />
               {growing && <ParticleField mode="gather" />}
               {dissolvingId === activeTree.id && <ParticleField mode="scatter" />}
             </div>
           </div>
-          <div className="fun-canvas-help">拖动空白处环视 · 拖动塔身移塔 · 双击塔层入内</div>
+          <div className="fun-canvas-help">拖动当前塔周围环视 · 拖动塔身移塔 · 双击塔层入内</div>
         </div>
 
         <aside className="fun-recommendations">

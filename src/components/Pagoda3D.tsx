@@ -58,29 +58,95 @@ function createFittedAura(size: THREE.Vector3, compact: boolean) {
   aura.userData.generatedAura = true;
   if (compact) return aura;
 
-  const points = Array.from({ length: 181 }, (_, index) => {
-    const progress = index / 180;
-    const angle = progress * Math.PI * 4.6;
-    const breathing = .96 + Math.sin(progress * Math.PI * 5) * .04;
+  const helixPoints = (phase: number, turns: number, radiusScale = 1) => Array.from({ length: 201 }, (_, index) => {
+    const progress = index / 200;
+    const angle = phase + progress * Math.PI * 2 * turns;
+    const breathing = .96 + Math.sin(progress * Math.PI * 6) * .04;
     return new THREE.Vector3(
-      Math.cos(angle) * size.x * .56 * breathing,
-      (progress - .5) * size.y * .84,
-      Math.sin(angle) * size.x * .34
+      Math.cos(angle) * size.x * .5 * breathing * radiusScale,
+      (progress - .5) * size.y * .86,
+      Math.sin(angle) * size.x * .3 * radiusScale
     );
   });
-  const curve = new THREE.CatmullRomCurve3(points);
-  const geometry = new THREE.TubeGeometry(curve, 220, Math.max(.018, size.x * .008), 7, false);
-  const material = new THREE.MeshBasicMaterial({
-    color: 0xffe5a1,
+  const primaryCurve = new THREE.CatmullRomCurve3(helixPoints(0, 2.45));
+  const secondaryCurve = new THREE.CatmullRomCurve3(helixPoints(Math.PI, 1.72, .94));
+
+  const glowGeometry = new THREE.TubeGeometry(primaryCurve, 240, Math.max(.035, size.x * .025), 8, false);
+  const glowMaterial = new THREE.MeshBasicMaterial({
+    color: 0xff8a24,
     transparent: true,
-    opacity: .72,
+    opacity: .2,
     depthWrite: false,
-    blending: THREE.AdditiveBlending
+    blending: THREE.AdditiveBlending,
+    toneMapped: false
   });
-  const ribbon = new THREE.Mesh(geometry, material);
-  ribbon.renderOrder = 6;
-  ribbon.userData.generatedAura = true;
-  aura.add(ribbon);
+  const glowRibbon = new THREE.Mesh(glowGeometry, glowMaterial);
+  glowRibbon.renderOrder = 5;
+  glowRibbon.userData.generatedAura = true;
+
+  const coreGeometry = new THREE.TubeGeometry(primaryCurve, 240, Math.max(.012, size.x * .006), 7, false);
+  const coreMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffc85a,
+    transparent: true,
+    opacity: .9,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false
+  });
+  const coreRibbon = new THREE.Mesh(coreGeometry, coreMaterial);
+  coreRibbon.renderOrder = 7;
+  coreRibbon.userData.generatedAura = true;
+
+  const secondaryGeometry = new THREE.TubeGeometry(secondaryCurve, 190, Math.max(.01, size.x * .0045), 6, false);
+  const secondaryMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffa733,
+    transparent: true,
+    opacity: .62,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false
+  });
+  const secondaryRibbon = new THREE.Mesh(secondaryGeometry, secondaryMaterial);
+  secondaryRibbon.renderOrder = 6;
+  secondaryRibbon.userData.generatedAura = true;
+
+  const particleCount = 90;
+  const particlePositions = new Float32Array(particleCount * 3);
+  for (let index = 0; index < particleCount; index += 1) {
+    const progress = index / Math.max(1, particleCount - 1);
+    const point = primaryCurve.getPoint(progress);
+    const noiseA = Math.sin((index + 1) * 12.9898) * .5;
+    const noiseB = Math.cos((index + 1) * 7.233) * .5;
+    particlePositions[index * 3] = point.x + noiseA * size.x * .09;
+    particlePositions[index * 3 + 1] = point.y + noiseB * size.y * .035;
+    particlePositions[index * 3 + 2] = point.z + noiseB * size.x * .08;
+  }
+  const particleGeometry = new THREE.BufferGeometry();
+  particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+  const particleMaterial = new THREE.PointsMaterial({
+    color: 0xffdd88,
+    size: Math.max(.035, size.x * .018),
+    transparent: true,
+    opacity: .82,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    sizeAttenuation: true
+  });
+  const particles = new THREE.Points(particleGeometry, particleMaterial);
+  particles.renderOrder = 8;
+  particles.userData.generatedAura = true;
+
+  const crownHaloGeometry = new THREE.TorusGeometry(1, .018, 7, 96);
+  const crownHaloMaterial = new THREE.MeshBasicMaterial({ color: 0xffc04c, transparent: true, opacity: .62, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const crownHalo = new THREE.Mesh(crownHaloGeometry, crownHaloMaterial);
+  crownHalo.rotation.x = Math.PI / 2;
+  crownHalo.scale.set(size.x * .42, size.x * .25, 1);
+  crownHalo.position.y = size.y * .39;
+  crownHalo.renderOrder = 7;
+  crownHalo.userData.generatedAura = true;
+
+  aura.add(glowRibbon, coreRibbon, secondaryRibbon, particles, crownHalo);
   return aura;
 }
 
@@ -192,6 +258,7 @@ export function Pagoda3D({
     let currentModel: ModelState | null = null;
     let previous = performance.now();
     let spinElapsed = 0;
+    let auraElapsed = 0;
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
@@ -218,8 +285,12 @@ export function Pagoda3D({
       if (currentModel) {
         const state = animationRef.current;
         if (state.autoRotate) spinElapsed += delta * Math.max(.1, state.rotationSpeed);
+        auraElapsed += delta;
         currentModel.pivot.rotation.x = THREE.MathUtils.degToRad(state.rotation.x);
         currentModel.pivot.rotation.y = THREE.MathUtils.degToRad(state.rotation.y) + spinElapsed * .22;
+        currentModel.aura.rotation.y = auraElapsed * .16;
+        const auraPulse = 1 + Math.sin(auraElapsed * 1.8) * .025;
+        currentModel.aura.scale.set(auraPulse, 1, auraPulse);
         currentModel.animatedParts.forEach(part => {
           const direction = part.level % 2 ? 1 : -1;
           part.object.rotation.y = part.baseRotationY + spinElapsed * direction * LAYER_SPIN_SPEED;
@@ -237,7 +308,7 @@ export function Pagoda3D({
       if (currentModel) {
         scene.remove(currentModel.pivot);
         currentModel.aura.traverse(object => {
-          if (!(object instanceof THREE.Mesh)) return;
+          if (!(object instanceof THREE.Mesh) && !(object instanceof THREE.Points)) return;
           object.geometry.dispose();
           if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
           else object.material.dispose();
@@ -261,6 +332,7 @@ export function Pagoda3D({
       data-layer-spin-speed={LAYER_SPIN_SPEED}
       data-layer-spin-parity="equal"
       data-aura-fit="visible-bounds"
+      data-aura-style="divine-multilayer"
       data-model-status={status}
       role="img"
       aria-label={ariaLabel}

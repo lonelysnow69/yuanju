@@ -194,6 +194,26 @@ test('tower scene only captures pointer input inside the focused control zones',
   assert.match(css, /\.fun-tower-drag-zone \{[^}]*pointer-events:auto;/);
 });
 
+test('library pavilion generator preserves the pagoda and saves a separate detailed asset', () => {
+  const generator = fs.readFileSync(path.join(__dirname, '..', 'pagoda', 'build_library_pavilion.py'), 'utf8');
+  const verifier = fs.readFileSync(path.join(__dirname, '..', 'pagoda', 'verify_library_pavilion.py'), 'utf8');
+  assert.match(generator, /SOURCE\s*=\s*ROOT\s*\/\s*"celestial_pagoda\.blend"/);
+  assert.match(generator, /TARGET\s*=\s*ROOT\s*\/\s*"celestial_library_pavilion\.blend"/);
+  assert.match(generator, /bpy\.ops\.wm\.open_mainfile\(filepath=str\(SOURCE\)\)/);
+  assert.match(generator, /bpy\.ops\.wm\.save_as_mainfile\(filepath=str\(TARGET\)/);
+  assert.match(generator, /Grand Library Plaque \| 藏书阁 relief title/);
+  assert.match(generator, /Grand Library Entrance \| left carved door/);
+  assert.match(generator, /Grand Library Entrance \| right carved door/);
+  assert.match(generator, /Grand Library Entrance \| gold lintel/);
+  assert.match(generator, /Scripture Galleries \| book spines/);
+  assert.match(generator, /Scroll Archive \| hanging manuscripts/);
+  assert.match(generator, /Open Book Crest/);
+  assert.match(generator, /Reading Desk \{index \+ 1:02d\}/);
+  assert.match(verifier, /source_sha256/);
+  assert.match(verifier, /No external reference image planes/);
+  assert.doesNotMatch(generator, /save_as_mainfile\(filepath=str\(SOURCE\)/);
+});
+
 test('built assets are served with browser-executable MIME types', () => {
   assert.equal(mimeFor('index.html'), 'text/html; charset=utf-8');
   assert.equal(mimeFor('assets/app.js'), 'text/javascript; charset=utf-8');

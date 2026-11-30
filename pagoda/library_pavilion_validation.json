@@ -1,0 +1,118 @@
+{
+  "checks": [
+    {
+      "check": "Saved as a distinct library asset",
+      "result": "PASS"
+    },
+    {
+      "check": "Dedicated library collection exists",
+      "result": "PASS"
+    },
+    {
+      "check": "Original seven-storey pagoda remains in the derived file",
+      "result": "PASS"
+    },
+    {
+      "check": "Asset is explicitly identified as a library pavilion",
+      "result": "PASS"
+    },
+    {
+      "check": "Source hash recorded in the asset still matches the source file",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Grand Library Plaque | carved teal board",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Grand Library Plaque | 藏书阁 relief title",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Grand Library Entrance | left carved door",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Grand Library Entrance | right carved door",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Grand Library Entrance | gold lintel",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Library Annex | white jade terrace",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Library Annex | bookcases",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Scripture Galleries | gold frames",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Scripture Galleries | protective turquoise glass",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Scroll Archive | hanging manuscripts",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Open Book Crest | central binding",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Reading Desk 01 | top",
+      "result": "PASS"
+    },
+    {
+      "check": "Feature exists: Crown Book Reliquary 16 | volume",
+      "result": "PASS"
+    },
+    {
+      "check": "Three library inspection cameras",
+      "result": "PASS"
+    },
+    {
+      "check": "Plaque is mounted above the lowest-storey doors",
+      "result": "PASS"
+    },
+    {
+      "check": "Model has real depth on all three axes",
+      "result": "PASS"
+    },
+    {
+      "check": "Detailed library remains a high density model",
+      "result": "PASS"
+    },
+    {
+      "check": "All mesh coordinates are finite",
+      "result": "PASS"
+    },
+    {
+      "check": "No external reference image planes",
+      "result": "PASS"
+    },
+    {
+      "check": "Render exists: library_pavilion_front.png",
+      "result": "PASS"
+    },
+    {
+      "check": "Render exists: library_pavilion_perspective.png",
+      "result": "PASS"
+    },
+    {
+      "check": "Render exists: library_pavilion_rear.png",
+      "result": "PASS"
+    }
+  ],
+  "source_sha256": "A6CA889DEF64D9D17D6AD0D587DF6F6400D7C917F5F80E13E7286834CD4EADB9",
+  "target_sha256": "000C3C1B56218AFB2C4A7EDD4E80B91870F4907676D6364E6BAA9EE5BE861C77",
+  "objects": 263,
+  "library_objects": 114,
+  "vertices": 1695576,
+  "blender": "5.3.0"
+}

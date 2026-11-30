@@ -5,6 +5,8 @@ import type { ExploreBoard, ExploreData } from '@/lib/explore';
 import {
   KeywordNode,
   KeywordTree,
+  continueKeywordTree,
+  continueKeywordTreeWithCustomChild,
   createKeywordTree,
   findNodePath,
   forkKeywordTree,
@@ -216,6 +218,16 @@ function rememberedTreePath(tree: KeywordTree) {
   return remembered && remembered.length >= constructed.length ? remembered : constructed;
 }
 
+function constructedChildAfter(tree: KeywordTree, parentId: string) {
+  const constructedPath = rememberedTreePath(tree);
+  const parentIndex = constructedPath.findIndex(node => node.id === parentId);
+  return parentIndex >= 0 ? constructedPath[parentIndex + 1] : undefined;
+}
+
+function sameKeywordLabel(left: string, right: string) {
+  return left.trim().replace(/\s+/g, '').toLowerCase() === right.trim().replace(/\s+/g, '').toLowerCase();
+}
+
 type DimensionalTowerProps = {
   path: KeywordNode[];
   name: string;
@@ -369,6 +381,20 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
 
   function chooseNode(node: KeywordNode) {
     if (!activeTree || !activeNode || selectedPath.length >= 7) return;
+    const constructedChild = constructedChildAfter(activeTree, activeNode.id);
+    if (!constructedChild) {
+      const continued = continueKeywordTree(activeTree, activeNode.id, node.id);
+      if (!continued) return;
+      setTrees(current => current.map(tree => tree.id === activeTree.id ? continued : tree));
+      setActiveNodeId(continued.activeNodeId || continued.root.id);
+      setGrowing(true);
+      window.setTimeout(() => setGrowing(false), 1000);
+      return;
+    }
+    if (constructedChild.id === node.id) {
+      rememberNode(node.id);
+      return;
+    }
     const branch = forkKeywordTree(activeTree, activeNode.id, node.id);
     if (!branch) return;
     setTrees(current => [branch, ...current]);
@@ -382,6 +408,22 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
   function addChild(event: FormEvent) {
     event.preventDefault();
     if (!activeTree || !activeNode || !customDraft.trim() || selectedPath.length >= 7) return;
+    const constructedChild = constructedChildAfter(activeTree, activeNode.id);
+    if (!constructedChild) {
+      const continued = continueKeywordTreeWithCustomChild(activeTree, activeNode.id, customDraft);
+      if (!continued) return;
+      setTrees(current => current.map(tree => tree.id === activeTree.id ? continued : tree));
+      setActiveNodeId(continued.activeNodeId || continued.root.id);
+      setCustomDraft('');
+      setGrowing(true);
+      window.setTimeout(() => setGrowing(false), 1000);
+      return;
+    }
+    if (sameKeywordLabel(constructedChild.label, customDraft)) {
+      rememberNode(constructedChild.id);
+      setCustomDraft('');
+      return;
+    }
     const branch = forkKeywordTreeWithCustomChild(activeTree, activeNode.id, customDraft);
     if (!branch) return;
     setTrees(current => [branch, ...current]);
@@ -491,7 +533,7 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
         </div>
 
         <aside className="fun-recommendations">
-          <span className="fun-inspector-kicker">灵识推演</span><h2>{activeNode?.label}</h2><p>选择一个子词，塔身将由流光重新凝聚。</p>
+          <span className="fun-inspector-kicker">灵识推演</span><h2>{activeNode?.label}</h2><p>首次选择会继续增筑当前塔；返回已有路径改选其他子词时，才会另铸继承此前词脉的分支塔。</p>
           {selectedPath.length < 7 ? <><div>{activeNode?.children.map(child => <button key={child.id} type="button" onClick={() => chooseNode(child)}><Sparkles /><span>{child.label}</span><ChevronRight /></button>)}</div>
           <form onSubmit={addChild}><input value={customDraft} onChange={event => setCustomDraft(event.target.value)} placeholder="自定下一层关键词" aria-label="自定义下一层关键词" /><button type="submit" aria-label="添加自定义子词"><Plus /></button></form></> : <p className="fun-tower-limit" role="status">此塔已达七层上限，可点击任一旧层另开支脉。</p>}
         </aside>

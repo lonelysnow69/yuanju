@@ -6,6 +6,8 @@ import {
   KEYWORD_VISITED_NODES_KEY,
   addCustomChild,
   addRecommendedChildren,
+  continueKeywordTree,
+  continueKeywordTreeWithCustomChild,
   createKeywordTree,
   deleteSubtree,
   findNodePath,
@@ -119,6 +121,27 @@ describe('keyword exploration trees', () => {
     const deepest = findNodePath(deep.root, deep.activeNodeId || '') || [];
     expect(deepest).toHaveLength(7);
     expect(forkKeywordTreeWithCustomChild(deep, deepest.at(-1)!.id, '第八层')).toBeNull();
+  });
+
+  it('extends the same tower until an already constructed level is changed', () => {
+    const source = createKeywordTree('旅行摄影', '2026-11-30T00:00:00.000Z');
+    const firstChoice = source.root.children[0];
+    const continued = continueKeywordTree(source, source.root.id, firstChoice.id, '2026-11-30T00:01:00.000Z');
+
+    expect(continued?.id).toBe(source.id);
+    expect(continued?.name).toBe('旅行摄影');
+    expect(findNodePath(continued!.root, continued!.activeNodeId || '')?.map(node => node.label)).toEqual(['旅行摄影', '旅行镜头']);
+    expect(findNodePath(continued!.root, firstChoice.id)?.at(-1)?.children.length).toBeGreaterThan(0);
+
+    const customContinued = continueKeywordTreeWithCustomChild(continued!, firstChoice.id, '轻便优先', '2026-11-30T00:02:00.000Z');
+    expect(customContinued?.id).toBe(source.id);
+    expect(findNodePath(customContinued!.root, customContinued!.activeNodeId || '')?.map(node => node.label)).toEqual(['旅行摄影', '旅行镜头', '轻便优先']);
+
+    const alternative = continued!.root.children[1];
+    const branch = forkKeywordTree(continued!, continued!.root.id, alternative.id, '2026-11-30T00:03:00.000Z');
+    expect(branch?.id).not.toBe(continued?.id);
+    expect(findNodePath(branch!.root, branch!.activeNodeId || '')?.map(node => node.label)).toEqual(['旅行摄影', alternative.label]);
+    expect(findNodePath(continued!.root, continued!.activeNodeId || '')?.map(node => node.label)).toEqual(['旅行摄影', '旅行镜头']);
   });
 
   it('does not fill a tower chamber with posts that only match an ancestor', () => {

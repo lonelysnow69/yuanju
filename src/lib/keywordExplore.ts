@@ -169,6 +169,61 @@ function cloneBranchNode(source: KeywordNode, children: KeywordNode[], origin = 
   };
 }
 
+function recommendedChildrenFor(node: KeywordNode, ancestors: KeywordNode[]) {
+  const ancestorFingerprints = new Set(ancestors.map(ancestor => normalized(ancestor.label)));
+  const existing = new Set(node.children.map(child => normalized(child.label)));
+  return recommendKeywords(node.label)
+    .filter(label => !existing.has(normalized(label)) && !ancestorFingerprints.has(normalized(label)))
+    .map(label => createNode(label, 'recommended'));
+}
+
+/**
+ * Extends the currently active tower without creating a historical branch.
+ * The child already belongs to the parent's recommendation set; selecting it
+ * for the first time only marks that route as the constructed tower path.
+ */
+export function continueKeywordTree(
+  tree: KeywordTree,
+  parentId: string,
+  childId: string,
+  now = new Date().toISOString()
+): KeywordTree | null {
+  const parentPath = findNodePath(tree.root, parentId);
+  const parent = parentPath?.at(-1);
+  const child = parent?.children.find(node => node.id === childId);
+  if (!parentPath || !child || parentPath.length >= 7) return null;
+
+  const additions = recommendedChildrenFor(child, [...parentPath, child]);
+  const root = updateNode(tree.root, child.id, node => ({
+    ...node,
+    children: [...node.children, ...additions],
+    childrenHidden: false
+  }));
+  return { ...tree, root, activeNodeId: child.id, updatedAt: now };
+}
+
+export function continueKeywordTreeWithCustomChild(
+  tree: KeywordTree,
+  parentId: string,
+  label: string,
+  now = new Date().toISOString()
+): KeywordTree | null {
+  const clean = label.trim();
+  const parentPath = findNodePath(tree.root, parentId);
+  const parent = parentPath?.at(-1);
+  if (!clean || !parentPath || !parent || parentPath.length >= 7) return null;
+
+  const existing = parent.children.find(child => normalized(child.label) === normalized(clean));
+  if (existing) return continueKeywordTree(tree, parentId, existing.id, now);
+
+  const child = createNode(clean, 'custom');
+  const temporaryTree = {
+    ...tree,
+    root: updateNode(tree.root, parentId, node => ({ ...node, children: [...node.children, child] }))
+  };
+  return continueKeywordTree(temporaryTree, parentId, child.id, now);
+}
+
 /**
  * Creates an independent tower for one chosen branch. The source tower is not
  * mutated, so it can immediately move into the historical tower field.

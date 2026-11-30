@@ -117,7 +117,7 @@ describe('App', () => {
 
     fireEvent.change(within(builder).getByRole('textbox', { name: '输入根关键词' }), { target: { value: '茶文化' } });
     fireEvent.click(within(builder).getByRole('button', { name: /铸新塔/ }));
-    const historicalTower = within(builder).getByRole('button', { name: '移至前方：古建筑·核心原理' });
+    const historicalTower = within(builder).getByRole('button', { name: '移至前方：古建筑' });
     expect(historicalTower.querySelector('.fun-history-tower-name')).toHaveTextContent('古建筑');
     fireEvent.pointerDown(historicalTower, { pointerId: 2, clientX: 220, clientY: 140 });
     fireEvent.pointerMove(historicalTower, { pointerId: 2, clientX: 250, clientY: 158 });
@@ -144,6 +144,31 @@ describe('App', () => {
     fireEvent.click(firstQuestion);
     expect(screen.getByRole('textbox', { name: '输入问题' })).not.toHaveValue('');
     expect(screen.getByRole('button', { name: '启塔寻卷' })).toBeEnabled();
+  });
+
+  it('continues the current keyword tower and forks only after changing an existing path', async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('radio', { name: '趣味模式' }));
+    fireEvent.click(screen.getByRole('button', { name: '筑塔寻脉' }));
+
+    const builder = await screen.findByRole('region', { name: '趣味关键词筑塔' });
+    fireEvent.change(within(builder).getByRole('textbox', { name: '输入根关键词' }), { target: { value: '分支测试' } });
+    fireEvent.click(within(builder).getByRole('button', { name: /铸新塔/ }));
+
+    const historicalCountBefore = within(builder).getAllByRole('button', { name: /移至前方：/ }).length;
+    fireEvent.click(within(builder).getByRole('button', { name: /核心原理/ }));
+    expect(within(builder).getAllByRole('button', { name: /移至前方：/ })).toHaveLength(historicalCountBefore);
+    expect(within(builder).queryByRole('button', { name: '移至前方：分支测试' })).not.toBeInTheDocument();
+    expect(within(builder).getByRole('button', { name: /第2层：核心原理/ })).toBeInTheDocument();
+
+    fireEvent.click(within(builder).getByRole('button', { name: /第1层：分支测试/ }));
+    await waitFor(() => expect(within(builder).getByRole('button', { name: /适用条件/ })).toBeInTheDocument());
+    fireEvent.click(within(builder).getByRole('button', { name: /适用条件/ }));
+
+    expect(within(builder).getByRole('button', { name: '移至前方：分支测试' })).toBeInTheDocument();
+    expect(within(builder).getByRole('button', { name: /第1层：分支测试/ })).toBeInTheDocument();
+    expect(within(builder).getByRole('button', { name: /第2层：适用条件/ })).toBeInTheDocument();
+    expect(within(builder).queryByRole('button', { name: /第2层：核心原理/ })).not.toBeInTheDocument();
   });
 
   it('searches Zhihu with the complete tower path and shows all ten chamber results', async () => {

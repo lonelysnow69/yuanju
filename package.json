@@ -8,6 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "build:standalone": "node scripts/build-standalone.mjs",
     "start": "node server/index.js",
+    "start:local": "node scripts/start-local.mjs",
+    "startup:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-startup.ps1",
+    "startup:remove": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/uninstall-startup.ps1",
     "test": "vitest run && node --test tests/server.test.js tests/zhihu.test.js"
   },
   "dependencies": {

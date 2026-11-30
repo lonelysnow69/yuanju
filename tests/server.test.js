@@ -129,8 +129,44 @@ test('direct file opening shows a localhost instruction instead of a blank page'
 
 test('one-click launcher starts the local demo', () => {
   const launcher = fs.readFileSync(path.join(__dirname, '..', '启动前提.bat'), 'utf8');
-  assert.match(launcher, /pnpm start/);
-  assert.match(launcher, /localhost:4173/);
+  const powershellLauncher = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'start-local.ps1'), 'utf8');
+  const nodeLauncher = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'start-local.mjs'), 'utf8');
+  assert.match(launcher, /start-local\.ps1/);
+  assert.match(powershellLauncher, /start-local\.mjs/);
+  assert.match(nodeLauncher, /api\/health/);
+  assert.match(nodeLauncher, /http:\/\/localhost:4173\/api\/health/);
+  assert.match(nodeLauncher, /detached:\s*true/);
+  assert.match(nodeLauncher, /windowsHide:\s*true/);
+});
+
+test('local launcher reuses a healthy server and only starts a missing one', async () => {
+  const { ensureServer } = await import('../scripts/start-local.mjs');
+  let starts = 0;
+  const healthy = await ensureServer({
+    healthCheck: async () => true,
+    startServer: async () => { starts += 1; return 1; }
+  });
+  assert.deepEqual(healthy, { ok: true, started: false, pid: null });
+  assert.equal(starts, 0);
+
+  let checks = 0;
+  const recovered = await ensureServer({
+    healthCheck: async () => { checks += 1; return checks >= 3; },
+    startServer: async () => { starts += 1; return 4173; },
+    waitOptions: { attempts: 3, intervalMs: 0 }
+  });
+  assert.deepEqual(recovered, { ok: true, started: true, pid: 4173 });
+  assert.equal(starts, 1);
+});
+
+test('Windows startup installer launches the local service hidden after sign-in', () => {
+  const installer = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'install-startup.ps1'), 'utf8');
+  const uninstaller = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'uninstall-startup.ps1'), 'utf8');
+  assert.match(installer, /GetFolderPath\('Startup'\)/);
+  assert.match(installer, /-WindowStyle Hidden/);
+  assert.match(installer, /-NoBrowser/);
+  assert.match(installer, /QianTi Local Service\.lnk/);
+  assert.match(uninstaller, /Remove-Item -LiteralPath/);
 });
 
 test('standalone build is configured as a single HTML handoff', () => {

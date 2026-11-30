@@ -413,6 +413,7 @@ function App() {
   const statusCount = new Set(brief.claims.map(claim => claim.status)).size;
   const providerLabels = Array.from(new Set(brief.sources.map(source => source.provider)));
   const savedCount = library.favorites.length + library.follows.length;
+  const profileLabel = visualMode === 'fun' ? '道藏' : '我的';
   const deckItems = useMemo<DeckItem[]>(() => {
     const recentItems = recentSearches.map(item => {
       const matchedBrief = (item.caseId ? cases.find(candidate => candidate.id === item.caseId) : undefined)
@@ -633,7 +634,7 @@ function App() {
             ))}
           </nav>
           </div>
-          <Button variant="ghost" size="sm" aria-label={`道藏${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">道藏</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
+          <Button variant="ghost" size="sm" aria-label={`${profileLabel}${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">{profileLabel}</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
         </div>
       </header>
 
@@ -936,7 +937,7 @@ function App() {
       <Sheet open={profileOpen} onOpenChange={setProfileOpen}>
         <SheetContent className="md:w-[36rem]">
           <div className="pr-12">
-            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-600 text-white"><UserRound className="h-5 w-5" /></span><div><SheetTitle>我的道藏</SheetTitle><SheetDescription className="mt-0.5">收纳真正属于你的探索与典籍。</SheetDescription></div></div>
+            <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-600 text-white"><UserRound className="h-5 w-5" /></span><div><SheetTitle>{visualMode === 'fun' ? '我的道藏' : '我的'}</SheetTitle><SheetDescription className="mt-0.5">{visualMode === 'fun' ? '收纳真正属于你的探索与典籍。' : '管理搜索记录、收藏内容与关注作者。'}</SheetDescription></div></div>
           </div>
 
           <Tabs value={profileTab} onValueChange={setProfileTab} className="mt-7">

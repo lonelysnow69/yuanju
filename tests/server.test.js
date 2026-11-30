@@ -175,6 +175,12 @@ test('standalone build is configured as a single HTML handoff', () => {
   assert.match(script, /style=|<style>/);
 });
 
+test('ranking pagodas keep one consistent gold color across every board', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.css'), 'utf8');
+  assert.match(css, /\.fun-ranking-stage \.fun-nine-tower>\.fun-tower\{filter:drop-shadow/);
+  assert.doesNotMatch(css, /\.theme-(?:tech|health|daily) \.fun-nine-tower>\.fun-tower/);
+});
+
 test('built assets are served with browser-executable MIME types', () => {
   assert.equal(mimeFor('index.html'), 'text/html; charset=utf-8');
   assert.equal(mimeFor('assets/app.js'), 'text/javascript; charset=utf-8');

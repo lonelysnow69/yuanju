@@ -18,10 +18,11 @@ type Pagoda3DProps = {
 };
 
 type AnimatedPart = { object: THREE.Object3D; level: number; baseRotationY: number };
-type ModelState = { pivot: THREE.Group; size: THREE.Vector3; animatedParts: AnimatedPart[] };
+type ModelState = { pivot: THREE.Group; size: THREE.Vector3; animatedParts: AnimatedPart[]; aura: THREE.Group };
 
 const BLENDER_STOREYS = 7;
 const BLENDER_STOREY_SPACING = 1.63;
+const LAYER_SPIN_SPEED = .48;
 let pagodaTemplatePromise: Promise<THREE.Group> | null = null;
 
 function loadPagodaTemplate() {
@@ -52,6 +53,37 @@ function visibleBounds(root: THREE.Object3D) {
   return bounds;
 }
 
+function createFittedAura(size: THREE.Vector3, compact: boolean) {
+  const aura = new THREE.Group();
+  aura.userData.generatedAura = true;
+  if (compact) return aura;
+
+  const points = Array.from({ length: 181 }, (_, index) => {
+    const progress = index / 180;
+    const angle = progress * Math.PI * 4.6;
+    const breathing = .96 + Math.sin(progress * Math.PI * 5) * .04;
+    return new THREE.Vector3(
+      Math.cos(angle) * size.x * .56 * breathing,
+      (progress - .5) * size.y * .84,
+      Math.sin(angle) * size.x * .34
+    );
+  });
+  const curve = new THREE.CatmullRomCurve3(points);
+  const geometry = new THREE.TubeGeometry(curve, 220, Math.max(.018, size.x * .008), 7, false);
+  const material = new THREE.MeshBasicMaterial({
+    color: 0xffe5a1,
+    transparent: true,
+    opacity: .72,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const ribbon = new THREE.Mesh(geometry, material);
+  ribbon.renderOrder = 6;
+  ribbon.userData.generatedAura = true;
+  aura.add(ribbon);
+  return aura;
+}
+
 function prepareModel(template: THREE.Group, levels: number, compact: boolean): ModelState {
   const model = template.clone(true);
   const firstVisibleStorey = BLENDER_STOREYS - levels + 1;
@@ -69,10 +101,10 @@ function prepareModel(template: THREE.Group, levels: number, compact: boolean): 
       if (object.visible) animatedParts.push({ object, level, baseRotationY: object.rotation.y });
     }
     if (role === 'base') object.position.y += baseLift;
-    if (role === 'aura') {
-      object.scale.y *= Math.max(.25, levels / BLENDER_STOREYS);
-      if (compact && /particles|envelope/i.test(object.name)) object.visible = false;
-    }
+    // The Blender aura was authored for the full seven-storey tower. Hiding
+    // lower storeys left that fixed ribbon floating below shorter towers, so
+    // replace it with an aura fitted to the currently visible model bounds.
+    if (role === 'aura') object.visible = false;
     if (compact && compactOmissions.test(object.name)) object.visible = false;
     if (object instanceof THREE.Mesh) {
       object.castShadow = false;
@@ -87,7 +119,9 @@ function prepareModel(template: THREE.Group, levels: number, compact: boolean): 
   model.position.sub(center);
   const pivot = new THREE.Group();
   pivot.add(model);
-  return { pivot, size, animatedParts };
+  const aura = createFittedAura(size, compact);
+  pivot.add(aura);
+  return { pivot, size, animatedParts, aura };
 }
 
 function frameCamera(camera: THREE.PerspectiveCamera, size: THREE.Vector3, aspect: number, compact: boolean) {
@@ -188,8 +222,7 @@ export function Pagoda3D({
         currentModel.pivot.rotation.y = THREE.MathUtils.degToRad(state.rotation.y) + spinElapsed * .22;
         currentModel.animatedParts.forEach(part => {
           const direction = part.level % 2 ? 1 : -1;
-          const layerSpeed = .2 + (part.level % 3) * .035;
-          part.object.rotation.y = part.baseRotationY + spinElapsed * direction * layerSpeed;
+          part.object.rotation.y = part.baseRotationY + spinElapsed * direction * LAYER_SPIN_SPEED;
         });
       }
       renderer.render(scene, camera);
@@ -201,7 +234,15 @@ export function Pagoda3D({
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
-      if (currentModel) scene.remove(currentModel.pivot);
+      if (currentModel) {
+        scene.remove(currentModel.pivot);
+        currentModel.aura.traverse(object => {
+          if (!(object instanceof THREE.Mesh)) return;
+          object.geometry.dispose();
+          if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
+          else object.material.dispose();
+        });
+      }
       renderer.dispose();
       renderer.domElement.remove();
     };
@@ -217,6 +258,9 @@ export function Pagoda3D({
       data-floor-growth="bottom"
       data-detail-tier={compact ? 'archive' : 'cinematic'}
       data-model-source="blender"
+      data-layer-spin-speed={LAYER_SPIN_SPEED}
+      data-layer-spin-parity="equal"
+      data-aura-fit="visible-bounds"
       data-model-status={status}
       role="img"
       aria-label={ariaLabel}

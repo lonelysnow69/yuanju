@@ -30,22 +30,34 @@ export function buildLocalAiSummary(brief: PresetBrief): AiSummary {
 
 export async function generateAiSummary(brief: PresetBrief): Promise<AiSummary> {
   if (isDirectFileMode()) return buildLocalAiSummary(brief);
-  const response = await fetch('/api/summary', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      question: brief.question,
-      sourceCount: brief.sourceCount,
-      claims: brief.claims.map(claim => ({
-        title: claim.title,
-        quote: claim.quote,
-        context: claim.context,
-        status: claim.status
-      }))
-    })
-  });
-  const result = await response.json();
-  if (!response.ok || !result.ok) throw new Error(result.message || 'AI 总结暂时无法生成');
-  return result.data;
+  try {
+    const response = await fetch('/api/summary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: brief.question,
+        sourceCount: brief.sourceCount,
+        claims: brief.claims.map(claim => ({
+          title: claim.title,
+          quote: claim.quote,
+          context: claim.context,
+          status: claim.status
+        }))
+      })
+    });
+    const result = await response.json();
+    const summary = result?.data as Partial<AiSummary> | undefined;
+    if (!response.ok || result?.ok !== true || !summary?.overview?.trim()) return buildLocalAiSummary(brief);
+    return {
+      overview: summary.overview.trim(),
+      takeaways: Array.isArray(summary.takeaways) ? summary.takeaways.filter(Boolean).slice(0, 3) : [],
+      sourceCount: Number.isFinite(summary.sourceCount) ? Number(summary.sourceCount) : brief.sourceCount,
+      mode: summary.mode === 'ZHIHU_DIRECT_ANSWER' ? 'ZHIHU_DIRECT_ANSWER' : 'SOURCE_SYNTHESIS'
+    };
+  } catch {
+    // A transient direct-answer failure should not blank the whole summary
+    // module when the current brief already contains usable source excerpts.
+    return buildLocalAiSummary(brief);
+  }
 }
 

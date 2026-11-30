@@ -9,6 +9,8 @@ import {
   findNodePath,
   forkKeywordTree,
   forkKeywordTreeWithCustomChild,
+  keywordPathQuery,
+  keywordPostsFromZhihuSources,
   loadKeywordTrees,
   relatedPostsForPath,
   renameKeywordTree,
@@ -269,6 +271,9 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
   const [chamberNodeId, setChamberNodeId] = useState('');
   const [chamberRotation, setChamberRotation] = useState(0);
   const [classics, setClassics] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(FUN_CLASSICS_KEY) || '[]')); } catch { return new Set(); } });
+  const [onlinePosts, setOnlinePosts] = useState<ReturnType<typeof keywordPostsFromZhihuSources> | null>(null);
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [postsSearchFailed, setPostsSearchFailed] = useState(false);
   const drag = useRef<{ mode: 'scene' | 'tower'; x: number; y: number } | null>(null);
   const historyDrag = useRef<{ treeId: string; x: number; y: number; moved: boolean } | null>(null);
   const suppressHistoryClick = useRef('');
@@ -278,7 +283,9 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
   const path = useMemo(() => activeTree ? rememberedTreePath(activeTree) : [], [activeTree]);
   const activeNode = selectedPath.at(-1);
   const chamberPath = useMemo(() => activeTree && chamberNodeId ? nodePath(activeTree.root, chamberNodeId) : selectedPath, [activeTree, chamberNodeId, selectedPath]);
-  const posts = useMemo(() => relatedPostsForPath(chamberPath, cases).slice(0, 8), [chamberPath, cases]);
+  const chamberQuery = useMemo(() => keywordPathQuery(chamberPath), [chamberPath]);
+  const fallbackPosts = useMemo(() => relatedPostsForPath(chamberPath, cases), [chamberPath, cases]);
+  const posts = onlinePosts?.length ? onlinePosts : fallbackPosts;
   const backgroundTrees = useMemo(() => trees
     .filter(tree => tree.id !== activeTree?.id)
     .sort((left, right) => {
@@ -289,6 +296,44 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
     .slice(0, 5), [activeTree, trees]);
 
   useEffect(() => saveKeywordTrees(trees), [trees]);
+  useEffect(() => {
+    if (!chamberNodeId || !chamberQuery) {
+      setOnlinePosts(null);
+      setPostsLoading(false);
+      setPostsSearchFailed(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setOnlinePosts(null);
+    setPostsLoading(true);
+    setPostsSearchFailed(false);
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: chamberQuery, count: 10 }),
+          signal: controller.signal
+        });
+        const payload = await response.json();
+        if (!response.ok || payload?.ok !== true || !Array.isArray(payload.sources)) {
+          setPostsSearchFailed(true);
+          return;
+        }
+        setOnlinePosts(keywordPostsFromZhihuSources(payload.sources));
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError')) setPostsSearchFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setPostsLoading(false);
+      }
+    }, 120);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [chamberNodeId, chamberQuery]);
   useEffect(() => {
     if (!activeTree?.activeNodeId || activeTree.activeNodeId === activeNodeId) return;
     if (findNodePath(activeTree.root, activeTree.activeNodeId)) setActiveNodeId(activeTree.activeNodeId);
@@ -452,6 +497,7 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
 
       {chamberNodeId && <div className="fun-chamber-overlay" role="dialog" aria-label={`${chamberPath.at(-1)?.label}塔内典籍`}>
         <div className="fun-chamber" onWheel={event => { event.preventDefault(); setChamberRotation(value => value + Math.sign(event.deltaY) * 18); }}>
+          <span className="fun-chamber-search-status" role="status">{postsLoading ? `正在循脉检索知乎：${chamberQuery}` : onlinePosts?.length ? `知乎检索到 ${onlinePosts.length} 卷相关典籍` : postsSearchFailed ? `在线检索暂不可用，已展示 ${fallbackPosts.length} 卷本地匹配典籍` : `展示 ${posts.length} 卷相关典籍`}</span>
           <div className="fun-chamber-dome" /><div className="fun-chamber-ring" style={{ transform: `rotateY(${chamberRotation}deg)` }}>
             {(posts.length ? posts : [{ id: 'empty', title: '此层典籍仍在汇聚', author: '守塔老人', url: '#', provider: '前提', caseTitle: '', score: 0 }]).map((post, index, list) => (
               <article key={post.id} className="fun-chamber-scroll" style={{ transform: `rotateY(${index * (360 / list.length)}deg) translateZ(250px)` }}>
@@ -478,7 +524,7 @@ export function FunExploreScene({ data, board, onSelectBoard, onQuestion }: FunE
       <header className="fun-ranking-heading"><span>众生所问 · 热念成光</span><h1>九霄问榜</h1><p>塔顶至塔基，热度依次递降；每一道流光都通向一个正在被追问的问题。</p></header>
       <div className="fun-board-tabs" role="tablist" aria-label="问榜分类">{data.boards.map(item => <button key={item.id} type="button" role="tab" aria-selected={item.id === board.id} onClick={() => onSelectBoard(item.id)}>{item.label}</button>)}</div>
       <div className={cn('fun-ranking-stage', `theme-${board.id}`)}>
-        <div className="fun-nine-tower" aria-label={`${board.label}九层问塔`}>
+        <div className="fun-nine-tower" data-color-variant="uniform" aria-label={`${board.label}九层问塔`}>
           <AncientTower layers={9} />
           <div className="fun-nine-hotspots">{items.map((item, index) => <button key={item.id} type="button" className="fun-nine-storey" style={{ '--rank-index': index } as React.CSSProperties} onClick={() => onQuestion(item.question)} aria-label={`第${index + 1}问：${item.question}`}><strong>{String(index + 1).padStart(2, '0')}</strong></button>)}</div>
         </div>

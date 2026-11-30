@@ -867,6 +867,11 @@
 .pagoda-3d-canvas { filter:drop-shadow(0 0 15px rgba(255,224,146,.4)) drop-shadow(0 0 36px rgba(255,169,52,.25)) drop-shadow(0 34px 25px rgba(0,0,0,.5)); }
 
 .fun-builder-grid { max-width:98rem;grid-template-columns:minmax(0,1fr) 20rem;gap:1rem;align-items:stretch; }
+.fun-tower-archive { inset:12.5rem 21rem auto 0;height:17rem; }
+.fun-background-tower { left:calc(4% + var(--archive-index) * 18%);top:calc(var(--archive-index) * 1.4rem);width:11rem;height:16.5rem;opacity:calc(.68 - var(--archive-index) * .07); }
+.fun-background-tower:nth-child(even) { top:3.2rem; }
+.fun-history-tower-name { top:-.5rem;bottom:auto!important;display:flex!important;flex-direction:column;align-items:center;gap:.06rem;writing-mode:horizontal-tb!important;transform:translate(-50%,-100%);line-height:1; }
+.fun-history-tower-name i { display:block;font-style:normal; }
 .fun-tower-inspector { position:absolute;z-index:18;left:50%;top:-3.25rem;width:min(38rem,64vw);transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:.55rem;border:0;border-radius:0;background:transparent;padding:0;box-shadow:none;backdrop-filter:none;pointer-events:none; }
 .fun-tower-inspector>* { pointer-events:auto; }
 .fun-tower-inspector .fun-inspector-kicker { display:none; }
@@ -880,18 +885,21 @@
 .fun-tower-inspector li button.active { background:rgba(198,142,53,.18);color:#ffe5ad;box-shadow:0 0 16px rgba(255,184,55,.1); }
 .fun-tower-canvas { grid-column:1;min-height:calc(100vh - 13.5rem); }
 .fun-recommendations { grid-column:2;align-self:center;max-height:min(38rem,72vh);overflow:auto; }
-.fun-active-path-tower { top:0;width:min(31rem,46vw);height:min(62vh,39rem); }
+.fun-active-path-tower { top:0;width:min(28rem,43vw);height:min(55vh,34rem); }
 .fun-dimensional-tower>.pagoda-3d { inset:-3% -10% -2%;width:120%;height:106%; }
 
 @keyframes funModelLoading { 50% { opacity:.38;filter:blur(.2px); } }
 
 @media (max-width:1100px) {
   .fun-builder-grid { grid-template-columns:minmax(0,1fr) 18rem; }
-  .fun-active-path-tower { width:min(29rem,50vw);height:min(58vh,36rem); }
+  .fun-tower-archive { right:18rem; }
+  .fun-active-path-tower { width:min(27rem,48vw);height:min(53vh,33rem); }
   .fun-recommendations { position:relative;right:auto;bottom:auto;width:auto; }
 }
 @media (max-width:760px) {
   .fun-builder-grid { grid-template-columns:1fr;margin-top:7rem; }
+  .fun-tower-archive { inset:13rem 0 auto;height:13rem; }
+  .fun-background-tower { width:8rem;height:12rem; }
   .fun-tower-inspector { display:none; }
   .fun-tower-canvas { grid-column:1;min-height:62vh; }
   .fun-recommendations { position:absolute;right:.5rem;bottom:.5rem;width:16rem;max-height:44vh; }

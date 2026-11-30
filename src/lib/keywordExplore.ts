@@ -149,11 +149,14 @@ export function addRecommendedChildren(tree: KeywordTree, nodeId: string, now = 
 export function addCustomChild(tree: KeywordTree, nodeId: string, label: string, now = new Date().toISOString()) {
   const clean = label.trim();
   if (!clean) return tree;
+  let addedNodeId = '';
   const root = updateNode(tree.root, nodeId, node => {
     if (node.children.some(child => normalized(child.label) === normalized(clean))) return node;
-    return { ...node, children: [...node.children, createNode(clean, 'custom')] };
+    const child = createNode(clean, 'custom');
+    addedNodeId = child.id;
+    return { ...node, children: [...node.children, child] };
   });
-  return { ...tree, root, updatedAt: now };
+  return { ...tree, root, activeNodeId: addedNodeId || tree.activeNodeId, updatedAt: now };
 }
 
 export function setSubtreeVisibility(tree: KeywordTree, nodeId: string, visible: boolean, now = new Date().toISOString()) {

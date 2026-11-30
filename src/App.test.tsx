@@ -88,6 +88,8 @@ describe('App', () => {
     fireEvent.pointerUp(within(builder).getByLabelText('可拖拽观察的宝塔画布'), { pointerId: 1 });
     expect(activeTower).toHaveAttribute('data-x', '36');
     expect(activeTower).toHaveAttribute('data-y', '24');
+    fireEvent.click(within(builder).getByRole('button', { name: /第1层：古建筑/ }));
+    await waitFor(() => expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower')).toHaveAttribute('data-levels', '2'));
     fireEvent.doubleClick(within(builder).getByRole('button', { name: /第1层：古建筑/ }));
     expect(screen.getByRole('dialog', { name: /古建筑塔内典籍/ })).toBeInTheDocument();
     expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower')).toHaveAttribute('data-levels', '2');
@@ -102,6 +104,10 @@ describe('App', () => {
     expect(historicalTower.querySelector('.fun-history-tower-name')).toHaveTextContent('古建筑');
     fireEvent.click(historicalTower);
     expect((within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower') as HTMLElement)).toHaveAttribute('data-levels', '2');
+
+    fireEvent.change(within(builder).getByRole('textbox', { name: '自定义下一层关键词' }), { target: { value: '砖木结构' } });
+    fireEvent.click(within(builder).getByRole('button', { name: '添加自定义子词' }));
+    await waitFor(() => expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower')).toHaveAttribute('data-levels', '3'));
 
     fireEvent.click(screen.getByRole('button', { name: '九霄问榜' }));
     const ranking = await screen.findByRole('region', { name: '九霄问榜' });

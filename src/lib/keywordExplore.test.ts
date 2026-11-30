@@ -37,6 +37,7 @@ describe('keyword exploration trees', () => {
     const customized = addCustomChild(expanded, child.id, '雨天拍摄');
     const path = findNodePath(customized.root, child.id);
     expect(path?.at(-1)?.children.some(node => node.label === '雨天拍摄')).toBe(true);
+    expect(findNodePath(customized.root, customized.activeNodeId || '')?.at(-1)?.label).toBe('雨天拍摄');
   });
 
   it('generates semantic child terms without repeating the parent label', () => {

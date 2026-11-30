@@ -182,7 +182,7 @@ function nodePath(root: KeywordNode, id: string) {
 function deepestConstructedPath(root: KeywordNode): KeywordNode[] {
   let best = [root];
   root.children.forEach(child => {
-    if (child.children.length === 0) return;
+    if (child.children.length === 0 && child.origin !== 'custom') return;
     const candidate = [root, ...deepestConstructedPath(child)];
     if (candidate.length > best.length) best = candidate;
   });
@@ -191,7 +191,8 @@ function deepestConstructedPath(root: KeywordNode): KeywordNode[] {
 
 function rememberedTreePath(tree: KeywordTree) {
   const remembered = tree.activeNodeId ? findNodePath(tree.root, tree.activeNodeId) : null;
-  return remembered ?? deepestConstructedPath(tree.root);
+  const constructed = deepestConstructedPath(tree.root);
+  return remembered && remembered.length >= constructed.length ? remembered : constructed;
 }
 
 type DimensionalTowerProps = {
@@ -213,7 +214,7 @@ function DimensionalTower({ path, name, activeNodeId, compact = false, rotation 
     if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
   }, []);
   return (
-    <div className={cn('fun-dimensional-tower', compact && 'is-compact')} data-levels={path.length} style={{ '--path-count': path.length } as React.CSSProperties}>
+    <div className={cn('fun-dimensional-tower', compact && 'is-compact')} data-levels={path.length} style={{ '--path-count': path.length, '--storey-height': `${Math.min(4.2, 22 / Math.max(1, path.length))}rem` } as React.CSSProperties}>
       <div className="fun-dimensional-name">{name}</div>
       <Pagoda3D levels={path.length} labels={path.map(node => node.label)} compact={compact} rotation={rotation} ariaLabel={`${name}三维宝塔，共${path.length}层`} />
       {!compact && <div className="fun-dimensional-storeys">{[...path].reverse().map((node, reverseIndex) => <button key={node.id} type="button" className={cn('fun-dimensional-storey', node.id === activeNodeId && 'active')} style={{ '--storey-order': reverseIndex, '--storey-depth': path.length - reverseIndex } as React.CSSProperties} onPointerDown={onPointerDown} onClick={event => {
@@ -251,9 +252,10 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
   const drag = useRef<{ mode: 'scene' | 'tower'; x: number; y: number } | null>(null);
 
   const activeTree = trees.find(tree => tree.id === activeTreeId) ?? trees[0];
-  const path = useMemo(() => activeTree ? nodePath(activeTree.root, activeNodeId) : [], [activeTree, activeNodeId]);
-  const activeNode = path.at(-1);
-  const chamberPath = useMemo(() => activeTree && chamberNodeId ? nodePath(activeTree.root, chamberNodeId) : path, [activeTree, chamberNodeId, path]);
+  const selectedPath = useMemo(() => activeTree ? nodePath(activeTree.root, activeNodeId) : [], [activeTree, activeNodeId]);
+  const path = useMemo(() => activeTree ? rememberedTreePath(activeTree) : [], [activeTree]);
+  const activeNode = selectedPath.at(-1);
+  const chamberPath = useMemo(() => activeTree && chamberNodeId ? nodePath(activeTree.root, chamberNodeId) : selectedPath, [activeTree, chamberNodeId, selectedPath]);
   const posts = useMemo(() => relatedPostsForPath(chamberPath, cases).slice(0, 8), [chamberPath, cases]);
   const backgroundTrees = useMemo(() => trees
     .filter(tree => tree.id !== activeTree?.id)
@@ -265,6 +267,10 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
     .slice(0, 5), [activeTree, trees]);
 
   useEffect(() => saveKeywordTrees(trees), [trees]);
+  useEffect(() => {
+    if (!activeTree?.activeNodeId || activeTree.activeNodeId === activeNodeId) return;
+    if (findNodePath(activeTree.root, activeTree.activeNodeId)) setActiveNodeId(activeTree.activeNodeId);
+  }, [activeNodeId, activeTree]);
 
   function updateActive(updater: (tree: KeywordTree) => KeywordTree) {
     if (!activeTree) return;
@@ -352,7 +358,7 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
       <div className="fun-tower-archive" aria-label="浮空塔群">
         {backgroundTrees.map((tree, index) => (
           <button key={tree.id} type="button" className={cn('fun-background-tower', dissolvingId === tree.id && 'fun-tower-dissolve')} style={{ '--archive-index': index, '--archive-depth': `${1 - index * .11}` } as React.CSSProperties} onClick={() => activateTree(tree)} aria-label={`移至前方：${tree.name}`}>
-            <DimensionalTower compact path={rememberedTreePath(tree)} name={tree.name} rotation={{ x: -5, y: -18 + index * 11 }} /><span className="fun-history-tower-name">{tree.name}</span>
+            <DimensionalTower compact path={rememberedTreePath(tree)} name={tree.name} rotation={{ x: -5, y: -18 + index * 11 }} /><span className="fun-history-tower-name" aria-hidden="true">{Array.from(tree.name).map((character, characterIndex) => <i key={`${character}-${characterIndex}`}>{character}</i>)}</span>
           </button>
         ))}
       </div>

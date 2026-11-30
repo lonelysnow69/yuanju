@@ -159,6 +159,72 @@ export function addCustomChild(tree: KeywordTree, nodeId: string, label: string,
   return { ...tree, root, activeNodeId: addedNodeId || tree.activeNodeId, updatedAt: now };
 }
 
+function cloneBranchNode(source: KeywordNode, children: KeywordNode[], origin = source.origin): KeywordNode {
+  return {
+    id: createId('node'),
+    label: source.label,
+    children,
+    childrenHidden: false,
+    origin
+  };
+}
+
+/**
+ * Creates an independent tower for one chosen branch. The source tower is not
+ * mutated, so it can immediately move into the historical tower field.
+ */
+export function forkKeywordTree(
+  tree: KeywordTree,
+  parentId: string,
+  childId: string,
+  now = new Date().toISOString()
+): KeywordTree | null {
+  const parentPath = findNodePath(tree.root, parentId);
+  const parent = parentPath?.at(-1);
+  const child = parent?.children.find(node => node.id === childId);
+  if (!parentPath || !child || parentPath.length >= 7) return null;
+
+  const leaf = cloneBranchNode(child, recommendKeywords(child.label)
+    .filter(label => normalized(label) !== normalized(child.label))
+    .map(label => createNode(label, 'recommended')));
+  let branch = leaf;
+  for (let index = parentPath.length - 1; index >= 0; index -= 1) {
+    const sourceParent = parentPath[index];
+    const selectedChildId = index === parentPath.length - 1 ? child.id : parentPath[index + 1].id;
+    const siblings = sourceParent.children.map(sourceChild => sourceChild.id === selectedChildId
+      ? branch
+      : cloneBranchNode(sourceChild, [], sourceChild.origin));
+    if (!sourceParent.children.some(sourceChild => sourceChild.id === selectedChildId)) siblings.push(branch);
+    branch = cloneBranchNode(sourceParent, siblings, index === 0 ? 'root' : sourceParent.origin);
+  }
+
+  return {
+    id: createId('tree'),
+    name: `${tree.root.label}·${child.label}`,
+    root: branch,
+    activeNodeId: leaf.id,
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
+export function forkKeywordTreeWithCustomChild(
+  tree: KeywordTree,
+  parentId: string,
+  label: string,
+  now = new Date().toISOString()
+): KeywordTree | null {
+  const clean = label.trim();
+  const parentPath = findNodePath(tree.root, parentId);
+  if (!clean || !parentPath || parentPath.length >= 7) return null;
+  const temporaryChild = createNode(clean, 'custom');
+  const temporaryTree = {
+    ...tree,
+    root: updateNode(tree.root, parentId, node => ({ ...node, children: [...node.children, temporaryChild] }))
+  };
+  return forkKeywordTree(temporaryTree, parentId, temporaryChild.id, now);
+}
+
 export function setSubtreeVisibility(tree: KeywordTree, nodeId: string, visible: boolean, now = new Date().toISOString()) {
   const root = updateNode(tree.root, nodeId, node => {
     if (node.children.length === 0) return node;
@@ -293,6 +359,7 @@ export function keywordPostsFromZhihuSources(sources: ZhihuKeywordSource[]): Key
 
 export function relatedPostsForPath(path: KeywordNode[], cases: PresetBrief[]): KeywordPost[] {
   const terms = path.map(node => keywordFragments(node.label)).filter(fragments => fragments.length > 0);
+  const leafTerms = terms.at(-1) || [];
   const posts = cases.flatMap(caseItem => caseItem.sources.map(source => {
     const searchable = normalized([
       source.title,
@@ -302,6 +369,10 @@ export function relatedPostsForPath(path: KeywordNode[], cases: PresetBrief[]): 
       caseItem.category,
       ...caseItem.claims.map(claim => claim.title)
     ].join(' '));
+    const leafPartialMatches = leafTerms.slice(1).filter(term => searchable.includes(term)).length;
+    const leafScore = leafTerms[0] && searchable.includes(leafTerms[0])
+      ? 18
+      : leafPartialMatches >= 2 ? leafPartialMatches * 4 : 0;
     const score = terms.reduce((total, fragments, index) => {
       const [fullTerm, ...partialTerms] = fragments;
       if (searchable.includes(fullTerm)) return total + 10 + index * 3;
@@ -315,7 +386,7 @@ export function relatedPostsForPath(path: KeywordNode[], cases: PresetBrief[]): 
       author: source.author,
       provider: source.provider,
       caseTitle: caseItem.shortTitle,
-      score
+      score: leafScore > 0 ? score + leafScore : 0
     };
   }));
 

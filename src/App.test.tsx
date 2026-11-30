@@ -49,6 +49,8 @@ describe('App', () => {
     expect(fixedSearchTower).toHaveAttribute('data-levels', '7');
     expect(fixedSearchTower).toHaveAttribute('data-detail-tier', 'cinematic');
     expect(fixedSearchTower).toHaveAttribute('data-model-source', 'blender');
+    expect(fixedSearchTower).toHaveAttribute('data-rotation-speed', '2.2');
+    expect(fixedSearchTower).toHaveAttribute('data-floor-growth', 'bottom');
     expect(fixedSearchTower).toHaveClass('pagoda-3d');
     const questionInput = screen.getByRole('textbox', { name: '输入问题' });
     fireEvent.focus(questionInput);
@@ -86,8 +88,16 @@ describe('App', () => {
     fireEvent.pointerDown(activeTower, { pointerId: 1, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(within(builder).getByLabelText('可拖拽观察的宝塔画布'), { pointerId: 1, clientX: 136, clientY: 124 });
     fireEvent.pointerUp(within(builder).getByLabelText('可拖拽观察的宝塔画布'), { pointerId: 1 });
-    expect(activeTower).toHaveAttribute('data-x', '36');
+    expect(activeTower).toHaveAttribute('data-x', '108');
     expect(activeTower).toHaveAttribute('data-y', '24');
+    const builderCanvas = within(builder).getByLabelText('可拖拽观察的宝塔画布');
+    const keywordStoreys = builderCanvas.querySelector('.fun-dimensional-storeys') as HTMLElement;
+    const originalKeywordTransform = keywordStoreys.style.transform;
+    fireEvent.pointerDown(builderCanvas, { pointerId: 3, clientX: 420, clientY: 260 });
+    fireEvent.pointerMove(builderCanvas, { pointerId: 3, clientX: 460, clientY: 275 });
+    fireEvent.pointerUp(builderCanvas, { pointerId: 3 });
+    expect(keywordStoreys.style.transform).not.toBe(originalKeywordTransform);
+    expect(keywordStoreys.style.transform).toContain('rotateY(9.6deg)');
     fireEvent.click(within(builder).getByRole('button', { name: /第1层：古建筑/ }));
     await waitFor(() => expect(within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower')).toHaveAttribute('data-levels', '2'));
     fireEvent.doubleClick(within(builder).getByRole('button', { name: /第1层：古建筑/ }));
@@ -100,8 +110,15 @@ describe('App', () => {
 
     fireEvent.change(within(builder).getByRole('textbox', { name: '输入根关键词' }), { target: { value: '茶文化' } });
     fireEvent.click(within(builder).getByRole('button', { name: /铸新塔/ }));
-    const historicalTower = within(builder).getByRole('button', { name: '移至前方：古建筑' });
+    const historicalTower = within(builder).getByRole('button', { name: '移至前方：古建筑·核心原理' });
     expect(historicalTower.querySelector('.fun-history-tower-name')).toHaveTextContent('古建筑');
+    fireEvent.pointerDown(historicalTower, { pointerId: 2, clientX: 220, clientY: 140 });
+    fireEvent.pointerMove(historicalTower, { pointerId: 2, clientX: 250, clientY: 158 });
+    fireEvent.pointerUp(historicalTower, { pointerId: 2 });
+    expect(historicalTower.style.getPropertyValue('--history-x')).toBe('30px');
+    expect(historicalTower.style.getPropertyValue('--history-y')).toBe('18px');
+    fireEvent.click(historicalTower);
+    expect((within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower') as HTMLElement)).toHaveAttribute('data-levels', '1');
     fireEvent.click(historicalTower);
     expect((within(builder).getByLabelText('可拖拽观察的宝塔画布').querySelector('.fun-dimensional-tower') as HTMLElement)).toHaveAttribute('data-levels', '2');
 

@@ -905,3 +905,102 @@
   .fun-recommendations { position:absolute;right:.5rem;bottom:.5rem;width:16rem;max-height:44vh; }
   .fun-active-path-tower { width:min(28rem,96vw);height:min(58vh,35rem); }
 }
+
+/* 2026-11-30：问道时序、底层凝塔与可拖拽历史塔 */
+.fun-search-stage {
+  height:calc(100svh - 5rem);
+  min-height:38rem;
+}
+.fun-search-tower-wrap {
+  left:-7vw;
+  top:0;
+  bottom:auto;
+  width:min(56vw,55rem);
+  height:calc(100% - 1rem);
+}
+.fun-search-pagoda { inset:-5% -5% -1%; }
+.fun-question-console {
+  top:calc(100svh - 10.5rem);
+  bottom:auto;
+}
+.fun-scrolls-emerging .fun-classic-scroll {
+  animation:funScrollFromWindow 1.55s cubic-bezier(.2,.72,.2,1) both;
+  animation-delay:calc(var(--scroll-index) * 135ms);
+  transform-origin:left center;
+}
+.fun-scrolls-emerging .fun-scroll-paper {
+  animation:funScrollPaperUnfurl 1.55s cubic-bezier(.2,.72,.2,1) both;
+  animation-delay:calc(var(--scroll-index) * 135ms);
+  transform-origin:center;
+}
+.fun-scrolls-emerging .fun-scroll-roller {
+  animation:funScrollRollersPart 1.55s cubic-bezier(.2,.72,.2,1) both;
+  animation-delay:calc(var(--scroll-index) * 135ms);
+}
+
+.fun-background-tower {
+  left:calc(4% + var(--archive-index) * 18% + var(--history-x, 0px));
+  top:calc(var(--archive-index) * 1.4rem + var(--history-y, 0px));
+  touch-action:none;
+  cursor:grab;
+}
+.fun-background-tower:nth-child(even) {
+  top:calc(3.2rem + var(--history-y, 0px));
+}
+.fun-background-tower:active { cursor:grabbing; }
+.fun-active-path-tower { margin-left:clamp(2rem,6vw,6rem); }
+.fun-dimensional-storeys {
+  transform-style:preserve-3d;
+  transform-origin:center center;
+  transition:transform .12s ease-out;
+}
+.fun-dimensional-storey > span { backface-visibility:hidden; }
+.fun-tower-growing::before {
+  content:'';
+  position:absolute;
+  z-index:18;
+  left:13%;
+  right:13%;
+  bottom:5%;
+  height:34%;
+  pointer-events:none;
+  opacity:0;
+  background:
+    repeating-linear-gradient(90deg,transparent 0 11px,rgba(255,232,169,.86) 12px 13px,transparent 14px 27px),
+    radial-gradient(ellipse at center bottom,rgba(255,199,87,.72),transparent 64%);
+  mask-image:linear-gradient(to bottom,transparent,#000 28%,#000 84%,transparent);
+  filter:drop-shadow(0 0 9px rgba(255,190,70,.8));
+  animation:funFoundationLightRain 1.1s ease-out both;
+}
+.fun-tower-limit { margin-top:1rem!important;border:1px solid rgba(237,197,115,.18);border-radius:1rem;padding:.8rem;color:#f1d69f!important;background:rgba(210,153,60,.08); }
+
+@keyframes funScrollFromWindow {
+  0% { opacity:0;transform:translate3d(-34vw,calc(var(--scroll-window-y) - 50%),-560px) rotate(-24deg) scaleX(.045) scaleY(.42); }
+  48% { opacity:1;transform:translate3d(-2vw,0,-20px) rotate(-2deg) scaleX(.055) scaleY(.82); }
+  62% { opacity:1;transform:scaleX(.07) scaleY(1); }
+  100% { opacity:1;transform:none; }
+}
+@keyframes funScrollPaperUnfurl {
+  0%,58% { opacity:.2;transform:scaleX(.04);filter:brightness(1.2); }
+  100% { opacity:1;transform:scaleX(1);filter:none; }
+}
+@keyframes funScrollRollersPart {
+  0%,58% { transform:translateX(0); }
+  100% { transform:translateX(var(--roller-open, 0)); }
+}
+@keyframes funFoundationLightRain {
+  0% { opacity:0;transform:translateY(-9rem) scaleX(1.3);filter:blur(3px); }
+  28% { opacity:1; }
+  72% { opacity:.9;transform:translateY(1rem) scaleX(.86);filter:blur(.4px); }
+  100% { opacity:0;transform:translateY(2.5rem) scaleX(.76);filter:blur(0); }
+}
+
+@media (max-width:1100px) {
+  .fun-search-tower-wrap { left:-11vw;top:0;width:62vw;height:calc(100% - 1.5rem); }
+  .fun-active-path-tower { margin-left:3rem; }
+}
+@media (max-width:760px) {
+  .fun-search-stage { min-height:42rem; }
+  .fun-search-tower-wrap { left:-26vw;top:0;width:92vw;height:72%; }
+  .fun-active-path-tower { margin-left:0; }
+}

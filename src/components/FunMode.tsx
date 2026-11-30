@@ -5,10 +5,10 @@ import type { ExploreBoard, ExploreData } from '@/lib/explore';
 import {
   KeywordNode,
   KeywordTree,
-  addCustomChild,
-  addRecommendedChildren,
   createKeywordTree,
   findNodePath,
+  forkKeywordTree,
+  forkKeywordTreeWithCustomChild,
   loadKeywordTrees,
   relatedPostsForPath,
   renameKeywordTree,
@@ -86,22 +86,33 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
   const [scrollsOpen, setScrollsOpen] = useState(true);
   const [scrollsVisible, setScrollsVisible] = useState(true);
   const [scrollsReturning, setScrollsReturning] = useState(false);
-  const [towerSeeking, setTowerSeeking] = useState(false);
+  const [towerPhase, setTowerPhase] = useState<'idle' | 'seeking' | 'settling'>('idle');
+  const [scrollsEmerging, setScrollsEmerging] = useState(false);
   const typingTimer = useRef<number | null>(null);
   const returnTimer = useRef<number | null>(null);
-  const active = typing || loading;
+  const settleTimer = useRef<number | null>(null);
+  const emergeTimer = useRef<number | null>(null);
+  const awaitingBrief = useRef(false);
+  const active = typing || loading || towerPhase !== 'idle';
 
   useEffect(() => () => {
     if (typingTimer.current) window.clearTimeout(typingTimer.current);
     if (returnTimer.current) window.clearTimeout(returnTimer.current);
+    if (settleTimer.current) window.clearTimeout(settleTimer.current);
+    if (emergeTimer.current) window.clearTimeout(emergeTimer.current);
   }, []);
   useEffect(() => {
-    if (!loading) {
-      setTowerSeeking(false);
+    if (loading || !awaitingBrief.current) return;
+    awaitingBrief.current = false;
+    setTowerPhase('settling');
+    settleTimer.current = window.setTimeout(() => {
+      setTowerPhase('idle');
       setScrollsVisible(true);
       setScrollsReturning(false);
       setScrollsOpen(true);
-    }
+      setScrollsEmerging(true);
+      emergeTimer.current = window.setTimeout(() => setScrollsEmerging(false), 1900);
+    }, 2400);
   }, [brief.id, loading]);
 
   function changeQuestion(value: string) {
@@ -134,19 +145,19 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
       <div className="fun-search-stage">
         <div className="fun-search-tower-wrap">
           <span className="fun-vertical-seal">问<br />道<br />藏<br />经<br />塔</span>
-          <Pagoda3D levels={7} autoRotate={active || towerSeeking || loading} rotation={{ x: -2, y: 0 }} className="fun-search-pagoda" ariaLabel="七层问道塔三维模型" />
+          <Pagoda3D levels={7} autoRotate={active} rotationSpeed={2.2} rotation={{ x: -2, y: 0 }} className="fun-search-pagoda" ariaLabel="七层问道塔三维模型" />
         </div>
         <Cultivator question={question.trim()} />
         <TowerKeeper enabled={aiSummaryEnabled} question={question} onToggle={onToggleAi} onOpen={onOpenAssistant} />
 
-        <div id="brief" className={cn('fun-scroll-flight', scrollsReturning && 'fun-scrolls-returning')} aria-label="典籍简报">
+        <div id="brief" className={cn('fun-scroll-flight', scrollsReturning && 'fun-scrolls-returning', scrollsEmerging && 'fun-scrolls-emerging')} aria-label="典籍简报">
           <div className="fun-scroll-heading">
             <div><span>藏经塔所寻</span><h1>{brief.question}</h1></div>
             <button type="button" onClick={toggleScrolls}>{scrollsOpen ? '收卷入塔' : '再展典籍'}</button>
           </div>
           {scrollsVisible && <div className="fun-scroll-grid">
             {brief.claims.map((claim, index) => (
-              <article key={claim.id} className="fun-classic-scroll" style={{ '--scroll-index': index } as React.CSSProperties}>
+              <article key={claim.id} className="fun-classic-scroll" style={{ '--scroll-index': index, '--scroll-window-y': `${32 + (index % 4) * 10}%` } as React.CSSProperties}>
                 <span className="fun-scroll-roller left" /><span className="fun-scroll-roller right" />
                 <div className="fun-scroll-paper">
                   <span className="fun-scroll-number">卷 {String(index + 1).padStart(2, '0')}</span>
@@ -166,8 +177,16 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
         </div>
       </div>
 
-      <form className="fun-question-console" onSubmit={(event: FormEvent) => { event.preventDefault(); setTowerSeeking(true); onGenerate(question); }}>
-        <div><span>问道</span><input value={question} onFocus={() => setTowerSeeking(true)} onChange={event => changeQuestion(event.target.value)} placeholder="写下心中所问，藏经塔将为你寻卷" aria-label="输入问题" /></div>
+      <form className="fun-question-console" onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        awaitingBrief.current = true;
+        setTowerPhase('seeking');
+        setScrollsVisible(false);
+        setScrollsOpen(false);
+        setScrollsEmerging(false);
+        onGenerate(question);
+      }}>
+        <div><span>问道</span><input value={question} onFocus={() => setTowerPhase('seeking')} onBlur={() => { if (!loading && !awaitingBrief.current) setTowerPhase('idle'); }} onChange={event => changeQuestion(event.target.value)} placeholder="写下心中所问，藏经塔将为你寻卷" aria-label="输入问题" /></div>
         <button type="submit" disabled={loading}><WandSparkles />{loading ? stage : '启塔寻卷'}</button>
       </form>
 
@@ -217,7 +236,7 @@ function DimensionalTower({ path, name, activeNodeId, compact = false, rotation 
     <div className={cn('fun-dimensional-tower', compact && 'is-compact')} data-levels={path.length} style={{ '--path-count': path.length, '--storey-height': `${Math.min(4.2, 22 / Math.max(1, path.length))}rem` } as React.CSSProperties}>
       <div className="fun-dimensional-name">{name}</div>
       <Pagoda3D levels={path.length} labels={path.map(node => node.label)} compact={compact} rotation={rotation} ariaLabel={`${name}三维宝塔，共${path.length}层`} />
-      {!compact && <div className="fun-dimensional-storeys">{[...path].reverse().map((node, reverseIndex) => <button key={node.id} type="button" className={cn('fun-dimensional-storey', node.id === activeNodeId && 'active')} style={{ '--storey-order': reverseIndex, '--storey-depth': path.length - reverseIndex } as React.CSSProperties} onPointerDown={onPointerDown} onClick={event => {
+      {!compact && <div className="fun-dimensional-storeys" style={{ transform: `translateX(-50%) perspective(1000px) rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)` }}>{[...path].reverse().map((node, reverseIndex) => <button key={node.id} type="button" className={cn('fun-dimensional-storey', node.id === activeNodeId && 'active')} style={{ '--storey-order': reverseIndex, '--storey-depth': path.length - reverseIndex } as React.CSSProperties} onPointerDown={onPointerDown} onClick={event => {
         event.stopPropagation();
         if (event.detail > 1) return;
         if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
@@ -245,11 +264,14 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
   const [dissolvingId, setDissolvingId] = useState('');
   const [growing, setGrowing] = useState(false);
   const [sceneRotation, setSceneRotation] = useState({ x: -6, y: 0 });
-  const [towerPosition, setTowerPosition] = useState({ x: 0, y: 0 });
+  const [towerPosition, setTowerPosition] = useState({ x: 72, y: 0 });
+  const [historyPositions, setHistoryPositions] = useState<Record<string, { x: number; y: number }>>({});
   const [chamberNodeId, setChamberNodeId] = useState('');
   const [chamberRotation, setChamberRotation] = useState(0);
   const [classics, setClassics] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(FUN_CLASSICS_KEY) || '[]')); } catch { return new Set(); } });
   const drag = useRef<{ mode: 'scene' | 'tower'; x: number; y: number } | null>(null);
+  const historyDrag = useRef<{ treeId: string; x: number; y: number; moved: boolean } | null>(null);
+  const suppressHistoryClick = useRef('');
 
   const activeTree = trees.find(tree => tree.id === activeTreeId) ?? trees[0];
   const selectedPath = useMemo(() => activeTree ? nodePath(activeTree.root, activeNodeId) : [], [activeTree, activeNodeId]);
@@ -286,7 +308,7 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
     const remembered = rememberedTreePath(tree);
     setActiveTreeId(tree.id);
     setActiveNodeId(remembered.at(-1)?.id || tree.root.id);
-    setTowerPosition({ x: 0, y: 0 });
+    setTowerPosition({ x: 72, y: 0 });
     setGrowing(true);
     window.setTimeout(() => setGrowing(false), 950);
   }
@@ -296,24 +318,60 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
     if (!rootDraft.trim()) return;
     const next = createKeywordTree(rootDraft.trim());
     setTrees(current => [next, ...current]);
-    setActiveTreeId(next.id); setActiveNodeId(next.root.id); setRootDraft(''); setTowerPosition({ x: 0, y: 0 }); setGrowing(true);
+    setActiveTreeId(next.id); setActiveNodeId(next.root.id); setRootDraft(''); setTowerPosition({ x: 72, y: 0 }); setGrowing(true);
     window.setTimeout(() => setGrowing(false), 1100);
   }
 
   function chooseNode(node: KeywordNode) {
-    setActiveNodeId(node.id); setGrowing(true);
-    updateActive(tree => {
-      const next = node.children.length === 0 ? addRecommendedChildren(tree, node.id) : tree;
-      return { ...next, activeNodeId: node.id };
-    });
+    if (!activeTree || !activeNode || selectedPath.length >= 7) return;
+    const branch = forkKeywordTree(activeTree, activeNode.id, node.id);
+    if (!branch) return;
+    setTrees(current => [branch, ...current]);
+    setActiveTreeId(branch.id);
+    setActiveNodeId(branch.activeNodeId || branch.root.id);
+    setTowerPosition({ x: 72, y: 0 });
+    setGrowing(true);
     window.setTimeout(() => setGrowing(false), 1000);
   }
 
   function addChild(event: FormEvent) {
     event.preventDefault();
-    if (!activeNode || !customDraft.trim()) return;
-    updateActive(tree => addCustomChild(tree, activeNode.id, customDraft));
+    if (!activeTree || !activeNode || !customDraft.trim() || selectedPath.length >= 7) return;
+    const branch = forkKeywordTreeWithCustomChild(activeTree, activeNode.id, customDraft);
+    if (!branch) return;
+    setTrees(current => [branch, ...current]);
+    setActiveTreeId(branch.id);
+    setActiveNodeId(branch.activeNodeId || branch.root.id);
+    setTowerPosition({ x: 72, y: 0 });
     setCustomDraft(''); setGrowing(true); window.setTimeout(() => setGrowing(false), 1000);
+  }
+
+  function historyPointerDown(event: PointerEvent, treeId: string) {
+    event.stopPropagation();
+    historyDrag.current = { treeId, x: event.clientX, y: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function historyPointerMove(event: PointerEvent) {
+    const current = historyDrag.current;
+    if (!current) return;
+    const dx = event.clientX - current.x;
+    const dy = event.clientY - current.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) current.moved = true;
+    current.x = event.clientX;
+    current.y = event.clientY;
+    setHistoryPositions(positions => ({
+      ...positions,
+      [current.treeId]: {
+        x: (positions[current.treeId]?.x || 0) + dx,
+        y: (positions[current.treeId]?.y || 0) + dy
+      }
+    }));
+  }
+
+  function historyPointerUp() {
+    if (historyDrag.current?.moved) suppressHistoryClick.current = historyDrag.current.treeId;
+    historyDrag.current = null;
   }
 
   function deleteTower(tree: KeywordTree) {
@@ -357,7 +415,10 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
 
       <div className="fun-tower-archive" aria-label="浮空塔群">
         {backgroundTrees.map((tree, index) => (
-          <button key={tree.id} type="button" className={cn('fun-background-tower', dissolvingId === tree.id && 'fun-tower-dissolve')} style={{ '--archive-index': index, '--archive-depth': `${1 - index * .11}` } as React.CSSProperties} onClick={() => activateTree(tree)} aria-label={`移至前方：${tree.name}`}>
+          <button key={tree.id} type="button" className={cn('fun-background-tower', dissolvingId === tree.id && 'fun-tower-dissolve')} style={{ '--archive-index': index, '--archive-depth': `${1 - index * .11}`, '--history-x': `${historyPositions[tree.id]?.x || 0}px`, '--history-y': `${historyPositions[tree.id]?.y || 0}px` } as React.CSSProperties} onPointerDown={event => historyPointerDown(event, tree.id)} onPointerMove={historyPointerMove} onPointerUp={historyPointerUp} onPointerCancel={historyPointerUp} onClick={event => {
+            if (suppressHistoryClick.current === tree.id) { event.preventDefault(); suppressHistoryClick.current = ''; return; }
+            activateTree(tree);
+          }} aria-label={`移至前方：${tree.name}`}>
             <DimensionalTower compact path={rememberedTreePath(tree)} name={tree.name} rotation={{ x: -5, y: -18 + index * 11 }} /><span className="fun-history-tower-name" aria-hidden="true">{Array.from(tree.name).map((character, characterIndex) => <i key={`${character}-${characterIndex}`}>{character}</i>)}</span>
           </button>
         ))}
@@ -384,8 +445,8 @@ export function FunKeywordScene({ cases }: FunKeywordProps) {
 
         <aside className="fun-recommendations">
           <span className="fun-inspector-kicker">灵识推演</span><h2>{activeNode?.label}</h2><p>选择一个子词，塔身将由流光重新凝聚。</p>
-          <div>{activeNode?.children.map(child => <button key={child.id} type="button" onClick={() => chooseNode(child)}><Sparkles /><span>{child.label}</span><ChevronRight /></button>)}</div>
-          <form onSubmit={addChild}><input value={customDraft} onChange={event => setCustomDraft(event.target.value)} placeholder="自定下一层关键词" aria-label="自定义下一层关键词" /><button type="submit" aria-label="添加自定义子词"><Plus /></button></form>
+          {selectedPath.length < 7 ? <><div>{activeNode?.children.map(child => <button key={child.id} type="button" onClick={() => chooseNode(child)}><Sparkles /><span>{child.label}</span><ChevronRight /></button>)}</div>
+          <form onSubmit={addChild}><input value={customDraft} onChange={event => setCustomDraft(event.target.value)} placeholder="自定下一层关键词" aria-label="自定义下一层关键词" /><button type="submit" aria-label="添加自定义子词"><Plus /></button></form></> : <p className="fun-tower-limit" role="status">此塔已达七层上限，可点击任一旧层另开支脉。</p>}
         </aside>
       </div>
 

@@ -10,6 +10,7 @@ type Pagoda3DProps = {
   levels: number;
   labels?: string[];
   autoRotate?: boolean;
+  rotationSpeed?: number;
   compact?: boolean;
   rotation?: PagodaRotation;
   className?: string;
@@ -53,7 +54,8 @@ function visibleBounds(root: THREE.Object3D) {
 
 function prepareModel(template: THREE.Group, levels: number, compact: boolean): ModelState {
   const model = template.clone(true);
-  const crownDrop = (BLENDER_STOREYS - levels) * BLENDER_STOREY_SPACING;
+  const firstVisibleStorey = BLENDER_STOREYS - levels + 1;
+  const baseLift = (firstVisibleStorey - 1) * BLENDER_STOREY_SPACING;
   const animatedParts: AnimatedPart[] = [];
   const compactOmissions = /book spines|fine gold engraving|transverse tile joints|Orbiting golden particles|Soft volumetric ribbon/i;
 
@@ -61,10 +63,12 @@ function prepareModel(template: THREE.Group, levels: number, compact: boolean): 
     const role = String(object.userData.pagodaRole || '');
     const level = Number(object.userData.pagodaLevel || 0);
     if (role === 'storey') {
-      object.visible = level <= levels;
+      // Keep the crown and upper storeys fixed so a deeper keyword visibly
+      // condenses into a new, wider foundation at the bottom of the tower.
+      object.visible = level >= firstVisibleStorey;
       if (object.visible) animatedParts.push({ object, level, baseRotationY: object.rotation.y });
     }
-    if (role === 'crown') object.position.y -= crownDrop;
+    if (role === 'base') object.position.y += baseLift;
     if (role === 'aura') {
       object.scale.y *= Math.max(.25, levels / BLENDER_STOREYS);
       if (compact && /particles|envelope/i.test(object.name)) object.visible = false;
@@ -103,15 +107,16 @@ export function Pagoda3D({
   levels,
   labels = [],
   autoRotate = false,
+  rotationSpeed = 1,
   compact = false,
   rotation = { x: -4, y: -16 },
   className,
   ariaLabel = '三维宝塔模型'
 }: Pagoda3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const animationRef = useRef({ autoRotate, rotation });
+  const animationRef = useRef({ autoRotate, rotation, rotationSpeed });
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
-  animationRef.current = { autoRotate, rotation };
+  animationRef.current = { autoRotate, rotation, rotationSpeed };
   const count = Math.max(1, Math.min(BLENDER_STOREYS, Math.round(levels)));
 
   useEffect(() => {
@@ -152,7 +157,7 @@ export function Pagoda3D({
 
     let currentModel: ModelState | null = null;
     let previous = performance.now();
-    let elapsed = 0;
+    let spinElapsed = 0;
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
@@ -176,13 +181,15 @@ export function Pagoda3D({
     const render = (time: number) => {
       const delta = Math.min(.05, (time - previous) / 1000);
       previous = time;
-      elapsed += delta;
       if (currentModel) {
         const state = animationRef.current;
+        if (state.autoRotate) spinElapsed += delta * Math.max(.1, state.rotationSpeed);
         currentModel.pivot.rotation.x = THREE.MathUtils.degToRad(state.rotation.x);
-        currentModel.pivot.rotation.y = THREE.MathUtils.degToRad(state.rotation.y) + (state.autoRotate ? elapsed * .12 : 0);
+        currentModel.pivot.rotation.y = THREE.MathUtils.degToRad(state.rotation.y) + spinElapsed * .22;
         currentModel.animatedParts.forEach(part => {
-          part.object.rotation.y = part.baseRotationY + (state.autoRotate ? elapsed * (part.level % 2 ? .035 : -.028) : 0);
+          const direction = part.level % 2 ? 1 : -1;
+          const layerSpeed = .2 + (part.level % 3) * .035;
+          part.object.rotation.y = part.baseRotationY + spinElapsed * direction * layerSpeed;
         });
       }
       renderer.render(scene, camera);
@@ -206,6 +213,8 @@ export function Pagoda3D({
       className={cn('pagoda-3d', compact && 'is-compact', className)}
       data-levels={count}
       data-auto-rotate={autoRotate ? 'true' : 'false'}
+      data-rotation-speed={rotationSpeed}
+      data-floor-growth="bottom"
       data-detail-tier={compact ? 'archive' : 'cinematic'}
       data-model-source="blender"
       data-model-status={status}

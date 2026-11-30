@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bundledCases } from './caseData';
 import {
+  type KeywordNode,
   KEYWORD_TREES_KEY,
   KEYWORD_VISITED_NODES_KEY,
   addCustomChild,
@@ -8,6 +9,8 @@ import {
   createKeywordTree,
   deleteSubtree,
   findNodePath,
+  forkKeywordTree,
+  forkKeywordTreeWithCustomChild,
   keywordLevelFontSizes,
   keywordPathQuery,
   keywordPostsFromZhihuSources,
@@ -95,6 +98,33 @@ describe('keyword exploration trees', () => {
     expect(posts.length).toBeGreaterThan(0);
     expect(posts.every(post => post.score > 0)).toBe(true);
     expect(posts[0].url).toMatch(/^https:\/\//);
+  });
+
+  it('forks a chosen child into a new independent tower capped at seven levels', () => {
+    const source = createKeywordTree('旅行摄影', '2026-11-30T00:00:00.000Z');
+    const child = source.root.children[0];
+    const branch = forkKeywordTree(source, source.root.id, child.id, '2026-11-30T00:01:00.000Z');
+
+    expect(branch?.id).not.toBe(source.id);
+    expect(branch?.name).toBe('旅行摄影·旅行镜头');
+    expect(findNodePath(branch!.root, branch!.activeNodeId || '')?.map(node => node.label)).toEqual(['旅行摄影', '旅行镜头']);
+    expect(branch?.root.children.map(node => node.label)).toEqual(source.root.children.map(node => node.label));
+    expect(source.root.children).toHaveLength(5);
+
+    let deep = branch!;
+    for (let level = 2; level < 7; level += 1) {
+      const active = findNodePath(deep.root, deep.activeNodeId || '')?.at(-1);
+      deep = forkKeywordTreeWithCustomChild(deep, active!.id, `第${level + 1}层`, `2026-11-30T00:0${level}:00.000Z`)!;
+    }
+    const deepest = findNodePath(deep.root, deep.activeNodeId || '') || [];
+    expect(deepest).toHaveLength(7);
+    expect(forkKeywordTreeWithCustomChild(deep, deepest.at(-1)!.id, '第八层')).toBeNull();
+  });
+
+  it('does not fill a tower chamber with posts that only match an ancestor', () => {
+    const tree = createKeywordTree('旅行摄影');
+    const unrelatedLeaf: KeywordNode = { id: 'unrelated', label: '护理风险信号', origin: 'custom', children: [] };
+    expect(relatedPostsForPath([tree.root, unrelatedLeaf], bundledCases)).toEqual([]);
   });
 
   it('persists which generated nodes have already been used', () => {

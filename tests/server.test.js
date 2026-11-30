@@ -161,10 +161,16 @@ test('local launcher reuses a healthy server and only starts a missing one', asy
 
 test('Windows startup installer launches the local service hidden after sign-in', () => {
   const installer = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'install-startup.ps1'), 'utf8');
+  const launcher = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'start-local.ps1'), 'utf8');
   const uninstaller = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'uninstall-startup.ps1'), 'utf8');
   assert.match(installer, /GetFolderPath\('Startup'\)/);
   assert.match(installer, /-WindowStyle Hidden/);
   assert.match(installer, /-NoBrowser/);
+  assert.match(installer, /-Watch/);
+  assert.match(installer, /Copy-Item -LiteralPath \$nodeSource -Destination \$runtimeNode/);
+  assert.match(launcher, /Test-Path -LiteralPath \$runtimeNode/);
+  assert.match(launcher, /QianTiLocalServiceWatchdog/);
+  assert.match(launcher, /Start-Sleep -Seconds 20/);
   assert.match(installer, /QianTi Local Service\.lnk/);
   assert.match(uninstaller, /Remove-Item -LiteralPath/);
 });

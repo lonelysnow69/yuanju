@@ -19,6 +19,7 @@ type Pagoda3DProps = {
 
 type AnimatedPart = { object: THREE.Object3D; level: number; baseRotationY: number };
 type ModelState = { pivot: THREE.Group; size: THREE.Vector3; animatedParts: AnimatedPart[]; aura: THREE.Group };
+export type PagodaLibraryDetailRole = 'window-glass' | 'book-spines' | 'shelf-interior' | null;
 
 const BLENDER_STOREYS = 7;
 const BLENDER_STOREY_SPACING = 1.63;
@@ -30,6 +31,73 @@ export function auraRadiusEnvelope(progress: number) {
   const tipProgress = THREE.MathUtils.smoothstep(clamped, .8, 1);
   const lowerEnvelope = THREE.MathUtils.lerp(.68, .48, Math.min(1, clamped / .8));
   return lowerEnvelope * (1 - tipProgress);
+}
+
+export function pagodaLibraryDetailRole(name: string): PagodaLibraryDetailRole {
+  if (/teal panels|turquoise enamel|protective turquoise glass|reading windows/i.test(name)) return 'window-glass';
+  if (/book spines/i.test(name)) return 'book-spines';
+  if (/recessed interior|deep shelves/i.test(name)) return 'shelf-interior';
+  return null;
+}
+
+function enhancedLibraryMaterial(material: THREE.Material, role: Exclude<PagodaLibraryDetailRole, null>, compact: boolean) {
+  const enhanced = material.clone();
+  enhanced.depthTest = true;
+  enhanced.side = THREE.DoubleSide;
+
+  if (role === 'window-glass') {
+    enhanced.transparent = true;
+    enhanced.opacity = compact ? .24 : .14;
+    enhanced.depthWrite = false;
+    enhanced.blending = THREE.NormalBlending;
+    enhanced.alphaTest = 0;
+    if (enhanced instanceof THREE.MeshStandardMaterial) {
+      enhanced.color.set(0x56cfc1);
+      enhanced.metalness = .02;
+      enhanced.roughness = .12;
+      enhanced.emissive.set(0x063c39);
+      enhanced.emissiveIntensity = compact ? .28 : .42;
+    }
+    if (enhanced instanceof THREE.MeshPhysicalMaterial) {
+      enhanced.transmission = .38;
+      enhanced.thickness = .08;
+      enhanced.ior = 1.12;
+    }
+  } else if (role === 'book-spines') {
+    enhanced.transparent = false;
+    enhanced.opacity = 1;
+    enhanced.depthWrite = true;
+    if (enhanced instanceof THREE.MeshStandardMaterial) {
+      enhanced.metalness = .16;
+      enhanced.roughness = .42;
+      enhanced.emissive.copy(enhanced.color).multiplyScalar(compact ? .18 : .24);
+      enhanced.emissiveIntensity = compact ? .42 : .58;
+    }
+  } else if (enhanced instanceof THREE.MeshStandardMaterial) {
+    enhanced.color.multiplyScalar(.74);
+    enhanced.metalness = .08;
+    enhanced.roughness = .62;
+    enhanced.emissive.set(0x052f2d);
+    enhanced.emissiveIntensity = compact ? .18 : .26;
+  }
+
+  enhanced.userData.generatedLibraryDetail = true;
+  enhanced.needsUpdate = true;
+  return enhanced;
+}
+
+function revealLibraryDetails(model: THREE.Object3D, compact: boolean) {
+  model.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const role = pagodaLibraryDetailRole(`${object.name} ${Array.isArray(object.material) ? object.material.map(material => material.name).join(' ') : object.material.name}`);
+    if (!role) return;
+    object.visible = true;
+    object.material = Array.isArray(object.material)
+      ? object.material.map(material => enhancedLibraryMaterial(material, role, compact))
+      : enhancedLibraryMaterial(object.material, role, compact);
+    object.renderOrder = role === 'window-glass' ? 4 : role === 'book-spines' ? 3 : 2;
+    object.userData.libraryDetailRole = role;
+  });
 }
 
 function loadPagodaTemplate() {
@@ -163,7 +231,7 @@ function prepareModel(template: THREE.Group, levels: number, compact: boolean): 
   const firstVisibleStorey = BLENDER_STOREYS - levels + 1;
   const baseLift = (firstVisibleStorey - 1) * BLENDER_STOREY_SPACING;
   const animatedParts: AnimatedPart[] = [];
-  const compactOmissions = /book spines|fine gold engraving|transverse tile joints|Orbiting golden particles|Soft volumetric ribbon/i;
+  const compactOmissions = /fine gold engraving|transverse tile joints|Orbiting golden particles|Soft volumetric ribbon/i;
 
   model.traverse(object => {
     const role = String(object.userData.pagodaRole || '');
@@ -186,6 +254,11 @@ function prepareModel(template: THREE.Group, levels: number, compact: boolean): 
       object.frustumCulled = true;
     }
   });
+
+  // The GLB already contains physical shelves and hundreds of individual book
+  // spines. Blender's custom glass node graph exports as an almost opaque teal
+  // panel in WebGL, so explicitly restore transparent glass and lit interiors.
+  revealLibraryDetails(model, compact);
 
   const bounds = visibleBounds(model);
   const center = bounds.getCenter(new THREE.Vector3());
@@ -315,6 +388,13 @@ export function Pagoda3D({
       observer.disconnect();
       if (currentModel) {
         scene.remove(currentModel.pivot);
+        currentModel.pivot.traverse(object => {
+          if (!(object instanceof THREE.Mesh)) return;
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => {
+            if (material.userData.generatedLibraryDetail) material.dispose();
+          });
+        });
         currentModel.aura.traverse(object => {
           if (!(object instanceof THREE.Mesh) && !(object instanceof THREE.Points)) return;
           object.geometry.dispose();
@@ -337,6 +417,9 @@ export function Pagoda3D({
       data-floor-growth="bottom"
       data-detail-tier={compact ? 'archive' : 'cinematic'}
       data-model-source="blender"
+      data-window-details="physical-bookshelves"
+      data-window-glass="transparent-depth-sorted"
+      data-book-material="lit-individual-spines"
       data-layer-spin-speed={LAYER_SPIN_SPEED}
       data-layer-spin-parity="equal"
       data-aura-fit="visible-bounds"

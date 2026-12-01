@@ -49,6 +49,9 @@ describe('App', () => {
     expect(fixedSearchTower).toHaveAttribute('data-levels', '7');
     expect(fixedSearchTower).toHaveAttribute('data-detail-tier', 'cinematic');
     expect(fixedSearchTower).toHaveAttribute('data-model-source', 'blender');
+    expect(fixedSearchTower).toHaveAttribute('data-window-details', 'physical-bookshelves');
+    expect(fixedSearchTower).toHaveAttribute('data-window-glass', 'transparent-depth-sorted');
+    expect(fixedSearchTower).toHaveAttribute('data-book-material', 'lit-individual-spines');
     expect(fixedSearchTower).toHaveAttribute('data-rotation-speed', '2.2');
     expect(fixedSearchTower).toHaveAttribute('data-layer-spin-speed', '0.48');
     expect(fixedSearchTower).toHaveAttribute('data-layer-spin-parity', 'equal');

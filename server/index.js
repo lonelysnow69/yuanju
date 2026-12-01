@@ -1,4 +1,4 @@
-const http = require('node:http');
+﻿const http = require('node:http');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,6 +8,7 @@ const { createExploreStore } = require('./explore');
 const { createZhihuProvider } = require('./zhihu/provider');
 const { buildLiveMetrics, feedbackBenchmarks } = require('./zhihu/feedback');
 const { createZhidaProvider } = require('./zhihu/answer');
+const { buildClaimDigest, digestFallback, hasUnsupportedNumbers } = require('./digest');
 
 
 const ROOT = path.resolve(__dirname, '..');
@@ -287,6 +288,7 @@ function buildOnlineBrief(question, searchResult) {
     const source = sources[index];
     const summary = compactText(item.summary || item.text || item.title, 220);
     const contentType = item.contentType || 'content';
+    const digest = buildClaimDigest({ question: requested, title: item.title, summary: item.summary || item.text });
     return {
       id: `claim-${stableId(`${requested}:${item.contentId || item.url}`)}`,
       focusId: 'all',
@@ -300,10 +302,12 @@ function buildOnlineBrief(question, searchResult) {
       conditions: [
         { label: '来源类型', value: contentType },
         { label: '检索问题', value: requested },
+        { label: '正文来源', value: '卡片正文为本条摘要的内容总结，不是逐字引文' },
         { label: '核对边界', value: '当前展示搜索摘要，需回到知乎原文确认完整语境' }
       ],
       quote: summary,
-      context: '这是知乎开放平台返回的搜索摘要，不是回答全文，也不作为逐字引文。页面保留作者与原文链接，方便继续核对。',
+      context: digest || digestFallback(item),
+      digestSource: digest ? '摘要内容总结' : '无可总结内容',
       location: '知乎开放平台搜索结果摘要',
       sourceVersion: version,
       metrics: buildLiveMetrics(item, benchmarks)
@@ -331,7 +335,117 @@ function buildOnlineBrief(question, searchResult) {
   };
 }
 
-async function generateBrief(question, zhihuProvider) {
+/**
+ * 用知乎直答把每张卡片的正文改写成针对当前问题的内容总结。
+ * 知乎直答对并发有限制（三条并发即全部 rate_limit_exceeded，两条并发可用），所以最多两条并发；
+ * 直答不可用、超时、跑题或凭空补数字时保留本地压缩结果，绝不让卡片退回固定说明文案。
+ */
+const DIGEST_MAX_LENGTH = 96;
+const DIGEST_CONCURRENCY = 2;
+const DIGEST_TIMEOUT_MS = 12_000;
+const DIGEST_CACHE_TTL = 30 * 60 * 1000;
+const digestCache = new Map();
+
+function plainDigest(value) {
+  const text = String(value || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^\s*#{1,6}\s*/gmu, '')
+    .replace(/^\s*[-*+•]\s+/gmu, '')
+    .replace(/^\s*\d+[.)]\s+/gmu, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/（[^）]{0,40}(?:网|医生|来源|资料|解答|公众号)[^）]{0,40}）/gu, '')
+    .replace(/[*_`>#]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // 直答偶尔会越过字数约束并附加分点补充。只保留前两句结论，避免卡片正文被长文撑破。
+  const sentences = text.split(/(?<=[。！？!?])/u).map(part => part.trim()).filter(Boolean);
+  const kept = [];
+  let length = 0;
+  for (const sentence of sentences) {
+    if (kept.length >= 2) break;
+    // 宁可少一句，也不要把句子截断在半途——残句会让读者误解结论。
+    if (kept.length && length + sentence.length > DIGEST_MAX_LENGTH) break;
+    kept.push(sentence);
+    length += sentence.length;
+    if (length >= 56) break;
+  }
+  const digest = compactText(kept.join('') || text, DIGEST_MAX_LENGTH);
+  // 太短基本是「抱歉」「不知道」这类空转，而且一句话 12 字以上才算说到点上。
+  return digest.length >= 18 && !/^(抱歉|无法|暂无|没有找到|无法确定)/u.test(digest) ? digest : '';
+}
+
+/** 直答偶尔会把问题复述成正文，这类开头等于没总结。 */
+function looksRestated(digest, question) {
+  const head = String(digest || '').slice(0, 12);
+  return Boolean(head) && String(question || '').includes(head);
+}
+
+/** 同一条摘要重复请求时直接复用上一次的改写，演示时翻回同一问题不再等待。 */
+function cachedDigest(key) {
+  const hit = digestCache.get(key);
+  if (!hit) return '';
+  if (Date.now() - hit.at > DIGEST_CACHE_TTL) {
+    digestCache.delete(key);
+    return '';
+  }
+  return hit.digest;
+}
+
+function rememberDigest(key, digest) {
+  if (digestCache.size > 400) digestCache.clear();
+  digestCache.set(key, { digest, at: Date.now() });
+}
+
+/** 测试用：清掉改写缓存，保证每次断言都走真实的调用分支。 */
+function clearDigestCache() {
+  digestCache.clear();
+}
+
+async function refineOneDigest(claim, question, zhidaProvider) {
+  const quote = String(claim.quote || '');
+  if (claim.digestSource === '无可总结内容' || quote.length < 16) return claim;
+  const cacheKey = `${question}|${claim.id}`;
+  const cached = cachedDigest(cacheKey);
+  if (cached) return { ...claim, context: cached, digestSource: '知乎直答内容总结' };
+  let generated;
+  try {
+    generated = await zhidaProvider.answer({
+      mode: 'digest',
+      question,
+      topicTitle: claim.title,
+      claims: [{ quote, context: quote }],
+      timeoutMs: DIGEST_TIMEOUT_MS
+    });
+  } catch {
+    return claim;
+  }
+  const digest = generated?.ok ? plainDigest(generated.answer) : '';
+  if (!digest) return claim;
+  if (looksRestated(digest, question)) return claim;
+  // 数值必须能在原摘要里找到：改写可以换说法，不能编数据。
+  if (hasUnsupportedNumbers(digest, quote)) return claim;
+  rememberDigest(cacheKey, digest);
+  return { ...claim, context: digest, digestSource: '知乎直答内容总结' };
+}
+
+async function refineClaimDigests(brief, question, zhidaProvider) {
+  if (!zhidaProvider || typeof zhidaProvider.answer !== 'function' || zhidaProvider.configured !== true) return brief;
+  // 直答限流是按分钟算的，六条容易后三条全部失败；只改前四条，其余保留本地压缩。
+  const claims = brief.claims.slice(0, 4);
+  const refined = new Array(claims.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(DIGEST_CONCURRENCY, claims.length) }, async () => {
+    while (cursor < claims.length) {
+      const index = cursor;
+      cursor += 1;
+      refined[index] = await refineOneDigest(claims[index], question, zhidaProvider);
+    }
+  });
+  await Promise.all(workers);
+  return { ...brief, claims: [...refined, ...brief.claims.slice(claims.length)] };
+}
+
+async function generateBrief(question, zhihuProvider, zhidaProvider) {
   const preset = buildBrief(question);
   if (preset.ok || preset.code === 'QUESTION_REQUIRED') return preset;
   const result = await zhihuProvider.search({ query: question, count: 6 });
@@ -345,7 +459,8 @@ async function generateBrief(question, zhihuProvider) {
       fallback: preset.fallback
     };
   }
-  return { ok: true, mode: 'ONLINE', data: buildOnlineBrief(question, result) };
+  const data = await refineClaimDigests(buildOnlineBrief(question, result), question, zhidaProvider);
+  return { ok: true, mode: 'ONLINE', data };
 }
 
 function mimeFor(file) {
@@ -461,7 +576,7 @@ function createServer(options = {}) {
       return caseData ? sendJson(res, 200, caseData) : sendJson(res, 404, { ok: false, code: 'CASE_NOT_FOUND' });
     }
     if (url.pathname === '/api/brief' && req.method === 'GET') {
-      generateBrief(url.searchParams.get('question'), zhihuProvider)
+      generateBrief(url.searchParams.get('question'), zhihuProvider, zhidaProvider)
         .then(result => sendJson(res, result.ok ? 200 : result.code === 'QUESTION_REQUIRED' ? 400 : result.code === 'AUTH_FAILED' ? 401 : result.code === 'RATE_LIMITED' ? 429 : result.code === 'AUTH_NOT_CONFIGURED' ? 503 : 502, result))
         .catch(() => sendJson(res, 500, { ok: false, code: 'BRIEF_GENERATION_FAILED', message: '在线简报生成失败，请稍后重试。' }));
       return;
@@ -496,4 +611,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildAiChatReply, buildAiSummary, buildBrief, buildOnlineBrief, contextualChatQuestion, createServer, exploreStore, generateBrief, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION };
+module.exports = { buildAiChatReply, buildAiSummary, buildBrief, buildClaimDigest, buildOnlineBrief, contextualChatQuestion, clearDigestCache, createServer, exploreStore, generateBrief, getLanAddresses, hasUnsupportedNumbers, isSpaRoute, mimeFor, plainDigest, readCases, refineClaimDigests, PRESET_QUESTION };

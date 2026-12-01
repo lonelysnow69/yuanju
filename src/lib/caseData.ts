@@ -61,6 +61,7 @@ export type BriefClaim = {
   conditions: Condition[];
   quote: string;
   context: string;
+  digestSource?: string;
   location: string;
   sourceVersion: string;
   metrics?: {

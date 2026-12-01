@@ -12,6 +12,22 @@ function buildMessages({ question, claims = [], mode = 'summary', topicTitle = '
     .map(claim => compact(claim?.quote || claim?.context || '', 520))
     .filter(Boolean)
     .slice(0, 8);
+  if (mode === 'digest') {
+    return [
+      {
+        role: 'system',
+        content: '你是“前提”的单篇内容总结器：把这一篇知乎摘要浓缩成卡片正文。第一句直接说清这篇帖子对当前问题的结论；如果摘要给了理由、数字或适用条件，第二句保留最关键的一项。只写摘要里出现过的内容，摘要只谈到局部就只写局部，不评价帖子质量、不和其他帖子比较、不补充建议。禁止出现“这篇回答”“作者认为”“根据摘要”“本文”这类话术，也不复述标题。数字必须与摘要完全一致，不得换算、四舍五入或新增。全文 40 至 90 个汉字，一到两句，输出纯文本，不用列表、不用 Markdown、不加引号。'
+      },
+      {
+        role: 'user',
+        content: [
+          `当前问题：${compact(question, 160)}`,
+          topicTitle ? `帖子标题：${compact(topicTitle, 120)}` : '',
+          `帖子摘要：\n${compact(claims[0]?.quote || claims[0]?.context || '', 900)}`
+        ].filter(Boolean).join('\n\n')
+      }
+    ];
+  }
   return [
     {
       role: 'system',
@@ -40,7 +56,7 @@ function createZhidaProvider(options = {}) {
   const answerUrl = options.answerUrl || env.ZHIHU_ANSWER_URL || DEFAULT_ANSWER_URL;
   const model = options.model || env.ZHIHU_ANSWER_MODEL || DEFAULT_MODEL;
   const fetchImpl = options.fetchImpl || globalThis.fetch;
-  const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
+  const defaultTimeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
 
   async function answer(input = {}) {
     const question = String(input.question || '').trim();
@@ -53,6 +69,8 @@ function createZhidaProvider(options = {}) {
     if (typeof fetchImpl !== 'function') return { ok: false, code: 'FETCH_UNAVAILABLE', message: '当前环境无法请求知乎直答。' };
 
     const controller = new AbortController();
+    // 单篇摘要改写可以给更短的预算，避免一张简报等满 30 秒。
+    const timeoutMs = Number.isFinite(input.timeoutMs) && input.timeoutMs > 0 ? input.timeoutMs : defaultTimeoutMs;
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response;
     try {

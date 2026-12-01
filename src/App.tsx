@@ -993,6 +993,13 @@ function App() {
             <>
               <div className="pr-12"><Badge variant="outline" className={statusStyle[selectedClaim.status].className}>{selectedClaim.status} · {statusStyle[selectedClaim.status].label}</Badge><SheetTitle className="mt-5">{selectedClaim.status === 'UNSTATED' ? '资料缺口' : '原文依据'}</SheetTitle><SheetDescription className="mt-2">核对作者、条件和来源版本，不把原文说法扩大为通用事实。</SheetDescription></div>
               <div className="mt-8"><p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">断言</p><p className="mt-3 text-lg font-semibold leading-8">{selectedClaim.title}</p></div>
+              {selectedClaim.digestSource && (
+                <div className="mt-7 rounded-3xl border border-slate-200 bg-slate-50 p-5">
+                  <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">内容总结 · {selectedClaim.digestSource}</p>
+                  <p className="mt-3 text-sm leading-7 text-slate-700">{selectedClaim.context}</p>
+                  <p className="mt-3 text-xs leading-5 text-muted-foreground">这段是对下方摘要的归纳，不是答主原话。</p>
+                </div>
+              )}
               <blockquote className="mt-7 rounded-3xl border border-indigo-100 bg-indigo-50/70 p-5 text-base leading-8 text-indigo-950"><Quote className="mb-3 h-5 w-5 text-indigo-500" />{selectedClaim.quote}</blockquote>
               <div className="mt-7 space-y-3">
                 <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">成立条件</p>

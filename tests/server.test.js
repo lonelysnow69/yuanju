@@ -1,9 +1,9 @@
-const test = require('node:test');
+﻿const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildAiChatReply, buildAiSummary, buildBrief, contextualChatQuestion, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
+const { buildAiChatReply, buildAiSummary, buildBrief, buildClaimDigest, buildOnlineBrief, clearDigestCache, contextualChatQuestion, getLanAddresses, isSpaRoute, mimeFor, parseBatchDigests, readCases, refineClaimDigests, PRESET_QUESTION } = require('../server/index');
 const { createExploreStore } = require('../server/explore');
 
 test('fixed case returns a preset brief', () => {
@@ -267,3 +267,110 @@ test('explore merges paraphrases and reorders category heat from real searches',
   assert.equal(stored.entries.find(entry => entry.seedId === 'academic-paper-quality').count, 3);
 });
 
+
+test('online claim body summarizes the post instead of repeating a fixed notice', () => {
+  const brief = buildOnlineBrief('咖啡因是助眠还是提神？', {
+    items: [{
+      contentId: '-123',
+      url: 'https://www.zhihu.com/question/1/answer/2?utm_medium=openapi_platform',
+      title: '咖啡里面的咖啡因是助眠的还是提神的? - 知乎',
+      summary: '咖啡里面的咖啡因是助眠的还是提神的? 咖啡因本质是腺苷受体拮抗剂，所以它阻断困意而不是制造睡意。代谢慢的人下午饮用，夜间入睡会明显变难。少数人喝完反而犯困，原因是本身已经严重睡眠不足。点赞关注我，更多优惠券后下单',
+      contentType: 'answer',
+      comments: [],
+      commentCount: 3,
+      voteUpCount: 40
+    }]
+  });
+  const claim = brief.claims[0];
+  assert.ok(!claim.context.includes('不作为逐字引文'));
+  assert.match(claim.context, /腺苷受体拮抗剂|阻断困意/);
+  assert.ok(!claim.context.includes('点赞关注我'));
+  assert.ok(!claim.context.startsWith('咖啡里面的咖啡因是助眠的还是提神的?'));
+  assert.equal(claim.digestSource, '摘要内容总结');
+  assert.ok(claim.conditions.some(condition => condition.value.includes('不是逐字引文')));
+});
+
+test('claim digest stays empty for unusable summaries and falls back honestly', () => {
+  assert.equal(buildClaimDigest({ question: '咖啡', title: 'x', summary: '' }), '');
+  const brief = buildOnlineBrief('咖啡因', {
+    items: [{ contentId: '9', url: 'https://www.zhihu.com/p/9', title: '标题', summary: '规格', contentType: 'article', comments: [] }]
+  });
+  assert.equal(brief.claims[0].digestSource, '无可总结内容');
+  assert.match(brief.claims[0].context, /请点开原文核对/);
+});
+
+test('zhida digest rewrites claim bodies and keeps local digest when it fails', async () => {
+  const search = {
+    items: [
+      { contentId: '1', url: 'https://www.zhihu.com/p/1', title: '甲', summary: '甲的说法是咖啡因会阻断腺苷受体，所以让人更难入睡。', contentType: 'answer', comments: [] },
+      { contentId: '2', url: 'https://www.zhihu.com/p/2', title: '乙', summary: '乙提到代谢速度存在个体差异，下午饮用影响更大。', contentType: 'answer', comments: [] }
+    ]
+  };
+  const base = buildOnlineBrief('咖啡因影响睡眠吗？', search);
+
+  const okProvider = { configured: true, answer: async () => ({ ok: true, answer: '咖啡因会阻断腺苷受体，因此让人更难入睡。' }) };
+  clearDigestCache();
+  const refined = await refineClaimDigests(base, '咖啡因影响睡眠吗？', okProvider);
+  assert.equal(refined.claims[0].context, '咖啡因会阻断腺苷受体，因此让人更难入睡。');
+  assert.equal(refined.claims[0].digestSource, '知乎直答内容总结');
+
+  const failing = { configured: true, answer: async () => { throw new Error('boom'); } };
+  clearDigestCache();
+  const kept = await refineClaimDigests(base, '咖啡因影响睡眠吗？', failing);
+  assert.equal(kept.claims[0].context, base.claims[0].context);
+  assert.equal(kept.claims[0].digestSource, '摘要内容总结');
+
+  clearDigestCache();
+  const unconfigured = await refineClaimDigests(base, '咖啡因影响睡眠吗？', { configured: false, answer: async () => ({ ok: true, answer: 'x' }) });
+  assert.equal(unconfigured.claims[0].context, base.claims[0].context);
+});
+
+test('digest refuses short, restated or invented-number rewrites', async () => {
+  const search = {
+    items: [
+      { contentId: '1', url: 'https://www.zhihu.com/p/1', title: '甲', summary: '甲的说法是咖啡因会阻断腺苷受体，所以让人更难入睡，半衰期约五小时。', contentType: 'answer', comments: [] }
+    ]
+  };
+  const base = buildOnlineBrief('咖啡因影响睡眠吗？', search);
+
+  for (const answer of ['好。', '咖啡因影响睡眠吗？', '咖啡因半衰期约 12 小时，所以晚上别喝。']) {
+    const provider = { configured: true, answer: async () => ({ ok: true, answer }) };
+    clearDigestCache();
+    const refined = await refineClaimDigests(base, '咖啡因影响睡眠吗？', provider);
+    assert.equal(refined.claims[0].context, base.claims[0].context, `应回退本地摘要：${answer}`);
+    assert.equal(refined.claims[0].digestSource, '摘要内容总结');
+  }
+
+  const faithful = { configured: true, answer: async () => ({ ok: true, answer: '咖啡因会阻断腺苷受体，让人更难入睡，半衰期约五小时。' }) };
+  clearDigestCache();
+  const refined = await refineClaimDigests(base, '咖啡因影响睡眠吗？', faithful);
+  assert.equal(refined.claims[0].digestSource, '知乎直答内容总结');
+});
+
+test('digest cache reuses a rewritten body instead of calling zhida again', async () => {
+  const search = {
+    items: [{ contentId: '1', url: 'https://www.zhihu.com/p/1', title: '甲', summary: '甲的说法是咖啡因会阻断腺苷受体，所以让人更难入睡，半衰期约五小时。', contentType: 'answer', comments: [] }]
+  };
+  const base = buildOnlineBrief('咖啡因影响睡眠吗？', search);
+  let calls = 0;
+  const provider = { configured: true, answer: async () => { calls += 1; return { ok: true, answer: '咖啡因会阻断腺苷受体，让人更难入睡。' }; } };
+  clearDigestCache();
+  await refineClaimDigests(base, '咖啡因影响睡眠吗？', provider);
+  const second = await refineClaimDigests(base, '咖啡因影响睡眠吗？', provider);
+  assert.equal(calls, 1);
+  assert.equal(second.claims[0].digestSource, '知乎直答内容总结');
+});
+
+test('claim digest stays within the card budget and drops the disclaimer', () => {
+  const long = Array.from({ length: 12 }, (_, index) => `第${index + 1}句说明咖啡因在下午饮用后对入睡时间的影响，并给出了一个很长的解释。`).join('');
+  const digest = buildClaimDigest({ question: '咖啡因影响睡眠吗？', title: '咖啡因', summary: long });
+  assert.ok(digest.length <= 96, `摘要过长：${digest.length}`);
+  assert.ok(digest.length >= 16);
+  assert.doesNotMatch(digest, /不作为逐字引文/);
+
+  const brief = buildOnlineBrief('咖啡因影响睡眠吗？', {
+    items: [{ contentId: '1', url: 'https://www.zhihu.com/p/1', title: '咖啡因', summary: '咖啡因会阻断腺苷受体，所以让人更难入睡，下午饮用影响更明显。', contentType: 'answer', comments: [] }]
+  });
+  assert.doesNotMatch(brief.claims[0].context, /这是知乎开放平台返回的搜索摘要/);
+  assert.match(brief.claims[0].conditions.map(item => item.value).join(' '), /内容总结/);
+});

@@ -74,6 +74,10 @@ describe('App', () => {
     expect(screen.getByText('典籍已归塔，塔轮正在复位')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '再展典籍' }));
     expect(screen.getAllByRole('button', { name: /收藏典籍：/ }).length).toBeGreaterThan(0);
+    const sourceLinks = screen.getAllByRole('link', { name: /阅览原帖：/ });
+    expect(sourceLinks.length).toBeGreaterThan(0);
+    expect(sourceLinks[0]).toHaveAttribute('target', '_blank');
+    expect(sourceLinks[0].getAttribute('href')).toMatch(/^https:\/\//);
   });
 
   it('uses tower building and nine-story ranking interactions in fun mode', async () => {

@@ -1,5 +1,5 @@
 import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, BookmarkCheck, Bot, ChevronRight, DoorOpen, Edit3, Plus, ScrollText, Sparkles, Trash2, WandSparkles } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Bot, ChevronRight, DoorOpen, Edit3, ExternalLink, Plus, ScrollText, Sparkles, Trash2, WandSparkles } from 'lucide-react';
 import type { BriefClaim, PresetBrief } from '@/lib/caseData';
 import type { ExploreBoard, ExploreData } from '@/lib/explore';
 import {
@@ -91,7 +91,7 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
   const [scrollsVisible, setScrollsVisible] = useState(true);
   const [scrollsReturning, setScrollsReturning] = useState(false);
   const [towerPhase, setTowerPhase] = useState<'idle' | 'seeking' | 'settling'>('idle');
-  const [scrollsEmerging, setScrollsEmerging] = useState(false);
+  const [scrollFlight, setScrollFlight] = useState({ active: false, run: 0 });
   const typingTimer = useRef<number | null>(null);
   const returnTimer = useRef<number | null>(null);
   const settleTimer = useRef<number | null>(null);
@@ -114,8 +114,8 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
       setScrollsVisible(true);
       setScrollsReturning(false);
       setScrollsOpen(true);
-      setScrollsEmerging(true);
-      emergeTimer.current = window.setTimeout(() => setScrollsEmerging(false), 1900);
+      setScrollFlight(current => ({ active: true, run: current.run + 1 }));
+      emergeTimer.current = window.setTimeout(() => setScrollFlight(current => ({ ...current, active: false })), 1900);
     }, 2400);
   }, [brief.id, loading]);
 
@@ -154,28 +154,43 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
         <Cultivator question={question.trim()} />
         <TowerKeeper enabled={aiSummaryEnabled} question={question} onToggle={onToggleAi} onOpen={onOpenAssistant} />
 
-        <div id="brief" className={cn('fun-scroll-flight', scrollsReturning && 'fun-scrolls-returning', scrollsEmerging && 'fun-scrolls-emerging')} aria-label="典籍简报">
+        <div
+          id="brief"
+          className={cn('fun-scroll-flight', scrollsReturning && 'fun-scrolls-returning', scrollFlight.active && 'fun-scrolls-emerging')}
+          aria-label="典籍简报"
+          data-scroll-flight-run={scrollFlight.run}
+        >
           <div className="fun-scroll-heading">
             <div><span>藏经塔所寻</span><h1>{brief.question}</h1></div>
             <button type="button" onClick={toggleScrolls}>{scrollsOpen ? '收卷入塔' : '再展典籍'}</button>
           </div>
           {scrollsVisible && <div className="fun-scroll-grid">
-            {brief.claims.map((claim, index) => (
-              <article key={claim.id} className="fun-classic-scroll" style={{ '--scroll-index': index, '--scroll-window-y': `${32 + (index % 4) * 10}%` } as React.CSSProperties}>
-                <span className="fun-scroll-roller left" /><span className="fun-scroll-roller right" />
-                <div className="fun-scroll-paper">
-                  <span className="fun-scroll-number">卷 {String(index + 1).padStart(2, '0')}</span>
-                  <h2>{claim.title}</h2>
-                  <p>{claim.context}</p>
-                  <div className="fun-scroll-foot">
-                    <span>{claim.author}</span>
-                    <button type="button" onClick={() => onToggleFavorite(claim)} aria-label={`${isFavorite(claim) ? '取消收藏' : '收藏典籍'}：${claim.title}`}>
-                      {isFavorite(claim) ? <BookmarkCheck /> : <Bookmark />}{isFavorite(claim) ? '已藏' : '收藏典籍'}
-                    </button>
+            {brief.claims.map((claim, index) => {
+              const source = brief.sources.find(item => item.id === claim.sourceId);
+              return (
+                <article key={claim.id} className="fun-classic-scroll" style={{ '--scroll-index': index, '--scroll-window-y': `${32 + (index % 4) * 10}%` } as React.CSSProperties}>
+                  <span className="fun-scroll-roller left" /><span className="fun-scroll-roller right" />
+                  <div className="fun-scroll-paper">
+                    <span className="fun-scroll-number">卷 {String(index + 1).padStart(2, '0')}</span>
+                    <h2>{claim.title}</h2>
+                    <p>{claim.context}</p>
+                    <div className="fun-scroll-foot">
+                      <span>{claim.author}</span>
+                      <div className="fun-scroll-actions">
+                        {source?.url && source.url !== '#' && (
+                          <a href={source.url} target="_blank" rel="noreferrer" aria-label={`阅览原帖：${claim.title}`}>
+                            <ExternalLink />阅览原帖
+                          </a>
+                        )}
+                        <button type="button" onClick={() => onToggleFavorite(claim)} aria-label={`${isFavorite(claim) ? '取消收藏' : '收藏典籍'}：${claim.title}`}>
+                          {isFavorite(claim) ? <BookmarkCheck /> : <Bookmark />}{isFavorite(claim) ? '已藏' : '收藏典籍'}
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>}
           {!scrollsOpen && <span className="fun-scroll-return-message">典籍已归塔，塔轮正在复位</span>}
         </div>
@@ -187,7 +202,7 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
         setTowerPhase('seeking');
         setScrollsVisible(false);
         setScrollsOpen(false);
-        setScrollsEmerging(false);
+        setScrollFlight(current => ({ ...current, active: false }));
         onGenerate(question);
       }}>
         <div><span>问道</span><input value={question} onFocus={() => setTowerPhase('seeking')} onBlur={() => { if (!loading && !awaitingBrief.current) setTowerPhase('idle'); }} onChange={event => changeQuestion(event.target.value)} placeholder="写下心中所问，藏经塔将为你寻卷" aria-label="输入问题" /></div>

@@ -41,6 +41,27 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/');
   });
 
+  it('shows a mode-specific usage guide beside the profile entry', () => {
+    renderApp();
+
+    fireEvent.click(screen.getByRole('button', { name: '使用说明' }));
+    const minimalGuide = screen.getByRole('dialog', { name: '如何使用原据' });
+    expect(minimalGuide).toHaveAttribute('data-visual-mode', 'minimal');
+    expect(within(minimalGuide).getByText('生成简报')).toBeInTheDocument();
+    expect(within(minimalGuide).getByText('核对来源')).toBeInTheDocument();
+    expect(within(minimalGuide).queryByText(/筑塔寻脉 · 拆解问题/)).not.toBeInTheDocument();
+    fireEvent.click(within(minimalGuide).getByRole('button', { name: '关闭使用说明' }));
+
+    fireEvent.click(screen.getByRole('radio', { name: '趣味模式' }));
+    fireEvent.click(screen.getByRole('button', { name: '使用说明' }));
+    const funGuide = screen.getByRole('dialog', { name: '如何使用问塔' });
+    expect(funGuide).toHaveAttribute('data-visual-mode', 'fun');
+    expect(within(funGuide).getByText(/问道塔 · 寻找典籍/)).toBeInTheDocument();
+    expect(within(funGuide).getByText(/筑塔寻脉 · 拆解问题/)).toBeInTheDocument();
+    expect(within(funGuide).getByText(/九霄问榜 · 发现问题/)).toBeInTheDocument();
+    expect(within(funGuide).queryByText('核对来源')).not.toBeInTheDocument();
+  });
+
   it('shows live speech, scroll briefs and the elder AI control in fun search mode', () => {
     renderApp();
     fireEvent.click(screen.getByRole('radio', { name: '趣味模式' }));

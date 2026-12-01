@@ -5,6 +5,7 @@ import {
   BookOpenText,
   Bookmark,
   BookmarkCheck,
+  CircleHelp,
   CircleAlert,
   Clock3,
   Coffee,
@@ -35,6 +36,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { KeywordExplorer } from '@/components/KeywordExplorer';
 import { AiAssistantPanel } from '@/components/AiAssistantPanel';
 import { FunExploreScene, FunKeywordScene, FunSearchScene } from '@/components/FunMode';
+import { UsageGuideDialog } from '@/components/UsageGuideDialog';
 import { cn } from '@/lib/utils';
 import {
   BriefClaim,
@@ -328,6 +330,7 @@ function App() {
   const [library, setLibrary] = useState<UserLibrary>(emptyUserLibrary);
   const [libraryReady, setLibraryReady] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [usageGuideOpen, setUsageGuideOpen] = useState(false);
   const [profileTab, setProfileTab] = useState('history');
   const [authorUpdates, setAuthorUpdates] = useState<AuthorUpdate[]>([]);
   const [exploreData, setExploreData] = useState<ExploreData>(() => createSeedExploreData());
@@ -635,7 +638,10 @@ function App() {
             ))}
           </nav>
           </div>
-          <Button variant="ghost" size="sm" aria-label={`${profileLabel}${savedCount || ''}`} className="relative h-11 justify-self-end rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">{profileLabel}</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
+          <div className="flex items-center justify-self-end gap-1">
+            <Button variant="ghost" size="sm" aria-label="使用说明" className="h-11 rounded-xl px-3 text-sm font-semibold sm:px-4" onClick={() => setUsageGuideOpen(true)}><CircleHelp className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden lg:inline">说明</span></Button>
+            <Button variant="ghost" size="sm" aria-label={`${profileLabel}${savedCount || ''}`} className="relative h-11 rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">{profileLabel}</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
+          </div>
         </div>
       </header>
 
@@ -934,6 +940,8 @@ function App() {
         summaryRequest={summaryChatRequest}
         visualMode={visualMode}
       />
+
+      <UsageGuideDialog open={usageGuideOpen} onOpenChange={setUsageGuideOpen} visualMode={visualMode} page={page} />
 
       <Sheet open={profileOpen} onOpenChange={setProfileOpen}>
         <SheetContent className="md:w-[36rem]">

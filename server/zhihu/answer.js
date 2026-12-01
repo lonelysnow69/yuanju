@@ -12,6 +12,22 @@ function buildMessages({ question, claims = [], mode = 'summary', topicTitle = '
     .map(claim => compact(claim?.quote || claim?.context || '', 520))
     .filter(Boolean)
     .slice(0, 8);
+  if (mode === 'digest') {
+    return [
+      {
+        role: 'system',
+        content: '你是“前提”的单篇内容总结器。只总结用户给出的这一篇知乎摘要，说清它针对当前问题给出了什么说法、理由或条件。第一句直接给出这篇帖子的说法，不要复述标题，不要说“这篇回答认为”“根据摘要”。不要评价帖子质量，不要和其他帖子比较，不要给阅读建议。严禁补充摘要之外的信息；摘要只谈到局部时，就只总结这个局部。全文控制在 40 至 90 个汉字，一到两句，输出纯文本。'
+      },
+      {
+        role: 'user',
+        content: [
+          `当前问题：${compact(question, 160)}`,
+          topicTitle ? `帖子标题：${compact(topicTitle, 120)}` : '',
+          `帖子摘要：\n${compact(claims[0]?.quote || claims[0]?.context || '', 900)}`
+        ].filter(Boolean).join('\n\n')
+      }
+    ];
+  }
   return [
     {
       role: 'system',

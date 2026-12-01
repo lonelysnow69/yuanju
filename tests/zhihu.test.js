@@ -294,7 +294,8 @@ test('POST /api/chat returns a direct answer with Zhihu evidence', async t => {
 test('GET /api/brief turns Zhihu search results into a traceable online brief', async t => {
   const { createServer } = require(path.join(ROOT, 'server', 'index.js'));
   const provider = createZhihuProvider({ accessSecret: 'x', fetchImpl: async () => ({ ok: true, status: 200, json: async () => FIXTURE_FULL }) });
-  const server = createServer({ zhihuProvider: provider });
+  // 直答置为未配置：本用例验证离线链路，卡片正文应来自本地摘要总结，不依赖外部接口。
+  const server = createServer({ zhihuProvider: provider, zhidaProvider: { configured: false, answer: async () => ({ ok: false }) } });
   const port = await listen(server);
   t.after(() => server.close());
   const response = await requestJson(port, `/api/brief?question=${encodeURIComponent('夜景拍摄应该如何选择镜头？')}`);
@@ -303,7 +304,13 @@ test('GET /api/brief turns Zhihu search results into a traceable online brief', 
   assert.equal(response.body.data.modeLabel, '知乎在线检索');
   assert.equal(response.body.data.sources.length, 2);
   assert.equal(response.body.data.claims[0].status, 'SUMMARY');
-  assert.match(response.body.data.claims[0].context, /不是回答全文/);
+  const body = response.body.data.claims[0];
+  // 正文是这条帖子的内容总结，不再是所有卡片共用的固定说明。
+  assert.ok(!body.context.includes('不是回答全文'));
+  assert.equal(body.digestSource, '摘要内容总结');
+  assert.ok(body.context.length > 0 && body.context.length <= 121);
+  assert.ok(body.conditions.some(condition => condition.value.includes('不是逐字引文')));
+  assert.notEqual(body.context, response.body.data.claims[1].context);
   assert.equal(response.body.data.claims[0].metrics.credibility.mode, 'ZHIHU_AI');
   assert.equal(response.body.data.claims[0].metrics.credibility.signals.favorites, 2);
   assert.equal(response.body.data.claims[0].metrics.credibility.signals.shares, null);
@@ -335,4 +342,22 @@ test('routes return clear auth and validation errors', async t => {
   assert.equal(missing.body.code, 'AUTH_NOT_CONFIGURED');
   const misuse = await requestJson(port, '/api/search');
   assert.equal(misuse.status, 405);
+});
+
+test('GET /api/brief strips markdown from Zhida-generated claim digests', async t => {
+  const { createServer } = require(path.join(ROOT, 'server', 'index.js'));
+  const provider = createZhihuProvider({ accessSecret: 'x', fetchImpl: async () => ({ ok: true, status: 200, json: async () => FIXTURE_FULL }) });
+  const zhidaProvider = {
+    configured: true,
+    answer: async () => ({ ok: true, answer: '## 结论\n- **优先选大光圈**，这样快门更快。\n1. 其次看焦段。' })
+  };
+  const server = createServer({ zhihuProvider: provider, zhidaProvider });
+  const port = await listen(server);
+  t.after(() => server.close());
+  const response = await requestJson(port, `/api/brief?question=${encodeURIComponent('夜景拍摄应该如何选择镜头？')}`);
+  const body = response.body.data.claims[0];
+  assert.equal(body.digestSource, '知乎直答内容总结');
+  assert.ok(!/[*#`]/.test(body.context));
+  assert.ok(!body.context.includes('- '));
+  assert.match(body.context, /优先选大光圈/);
 });

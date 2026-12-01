@@ -414,6 +414,7 @@ function App() {
   const providerLabels = Array.from(new Set(brief.sources.map(source => source.provider)));
   const savedCount = library.favorites.length + library.follows.length;
   const profileLabel = visualMode === 'fun' ? '道藏' : '我的';
+  const brandName = visualMode === 'fun' ? '问塔' : '原据';
   const deckItems = useMemo<DeckItem[]>(() => {
     const recentItems = recentSearches.map(item => {
       const matchedBrief = (item.caseId ? cases.find(candidate => candidate.id === item.caseId) : undefined)
@@ -613,14 +614,14 @@ function App() {
       )}
       <header data-visual-mode={visualMode} className={cn('fixed inset-x-0 top-0 z-50 border-b shadow-[0_8px_28px_rgba(30,41,59,.06)] backdrop-blur-xl transition-colors', visualMode === 'fun' ? 'border-amber-200/20 bg-[#101a24]/90 text-amber-50' : 'border-white/70 bg-[#f6f7fb]/90')}>
         <div className="mx-auto grid h-20 max-w-[90rem] grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:px-5 md:px-8">
-          <button type="button" className="flex items-center gap-3" aria-label="前提首页" onClick={() => navigateTo('search')}>
+          <button type="button" className="flex items-center gap-3" aria-label={`${brandName}首页`} onClick={() => navigateTo('search')}>
             <span className={cn('grid h-11 w-11 place-items-center rounded-2xl text-white shadow-lg', visualMode === 'fun' ? 'bg-[linear-gradient(145deg,#c9903c,#6f421e)] shadow-amber-950/30' : 'bg-[#171821] shadow-indigo-950/10')}><Fingerprint className="h-5 w-5" /></span>
-            <strong className="hidden text-lg tracking-tight sm:block">前提</strong>
+            <strong className="hidden text-lg tracking-tight sm:block">{brandName}</strong>
           </button>
           <div className="flex min-w-0 items-center justify-center gap-2 sm:gap-4">
             <div className={cn('mode-switch hidden items-center rounded-full border p-1 shadow-inner md:flex md:-translate-x-5', visualMode === 'fun' ? 'border-amber-300/20 bg-black/20' : 'border-slate-200 bg-white/70')} role="radiogroup" aria-label="页面风格模式">
               <button type="button" role="radio" aria-checked={visualMode === 'fun'} className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', visualMode === 'fun' ? 'bg-amber-500/20 text-amber-100 shadow-sm' : 'text-slate-500 hover:text-slate-900')} onClick={() => changeVisualMode('fun')}>趣味模式</button>
-              <button type="button" role="radio" aria-checked={visualMode === 'minimal'} className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', visualMode === 'minimal' ? 'bg-[#171821] text-white shadow-sm' : 'text-amber-100/55 hover:text-amber-100')} onClick={() => changeVisualMode('minimal')}>极简模式</button>
+              <button type="button" role="radio" aria-checked={visualMode === 'minimal'} className={cn('rounded-full px-3 py-2 text-sm font-semibold transition', visualMode === 'minimal' ? 'bg-[#171821] text-white shadow-sm' : 'text-amber-100/55 hover:text-amber-100')} onClick={() => changeVisualMode('minimal')}>简约模式</button>
             </div>
           <nav className={cn('flex items-center gap-1 rounded-full border p-1.5 shadow-[0_10px_30px_rgba(30,41,59,.08)]', visualMode === 'fun' ? 'border-amber-300/15 bg-black/20' : 'border-white bg-slate-100/80')} aria-label="主导航">
             {([['search', visualMode === 'fun' ? '问道塔' : '搜索'], ['keywords', visualMode === 'fun' ? '筑塔寻脉' : '关键词探索'], ['explore', visualMode === 'fun' ? '九霄问榜' : '热门探索']] as const).map(([target, label]) => (
@@ -918,10 +919,10 @@ function App() {
         </>}
       </main>
 
-      <footer className={cn('border-t', visualMode === 'fun' ? 'border-amber-200/10 bg-[#07151b] text-amber-50' : 'border-border bg-white')}>
+      <footer className={cn(visualMode === 'fun' ? 'border-0 bg-[#07151b] text-amber-50' : 'border-t border-border bg-white')}>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 py-6 md:px-8">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#171821] text-white"><Fingerprint className="h-4 w-4" /></span>
-          <strong className="text-slate-950">前提</strong>
+          <strong className={cn(visualMode === 'fun' ? 'text-amber-50' : 'text-slate-950')}>{brandName}</strong>
         </div>
       </footer>
 

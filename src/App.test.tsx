@@ -24,15 +24,19 @@ describe('App', () => {
   it('switches between minimal and immersive cultivation modes without changing routes', () => {
     renderApp();
 
-    expect(screen.getByRole('radio', { name: '极简模式' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: '简约模式' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: '原据首页' })).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toHaveClass('border-t');
     fireEvent.click(screen.getByRole('radio', { name: '趣味模式' }));
 
     expect(screen.getByRole('radio', { name: '趣味模式' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('region', { name: '趣味问道搜索' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '问塔首页' })).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).not.toHaveClass('border-t');
     expect(screen.getByRole('button', { name: '问道塔' })).toHaveAttribute('aria-current', 'page');
     expect(window.localStorage.getItem('qian-ti-visual-mode-v1')).toBe('fun');
 
-    fireEvent.click(screen.getByRole('radio', { name: '极简模式' }));
+    fireEvent.click(screen.getByRole('radio', { name: '简约模式' }));
     expect(screen.getByRole('heading', { name: /结论很快/ })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
   });

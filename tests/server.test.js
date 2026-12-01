@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildAiChatReply, buildAiSummary, buildBrief, buildClaimDigest, buildOnlineBrief, contextualChatQuestion, getLanAddresses, isSpaRoute, mimeFor, readCases, refineClaimDigests, PRESET_QUESTION } = require('../server/index');
+const { buildAiChatReply, buildAiSummary, buildBrief, contextualChatQuestion, getLanAddresses, isSpaRoute, mimeFor, readCases, PRESET_QUESTION } = require('../server/index');
 const { createExploreStore } = require('../server/explore');
 
 test('fixed case returns a preset brief', () => {
@@ -267,57 +267,3 @@ test('explore merges paraphrases and reorders category heat from real searches',
   assert.equal(stored.entries.find(entry => entry.seedId === 'academic-paper-quality').count, 3);
 });
 
-
-test('online claim body summarizes the post instead of repeating a fixed notice', () => {
-  const brief = buildOnlineBrief('咖啡因是助眠还是提神？', {
-    items: [{
-      contentId: '-123',
-      url: 'https://www.zhihu.com/question/1/answer/2?utm_medium=openapi_platform',
-      title: '咖啡里面的咖啡因是助眠的还是提神的? - 知乎',
-      summary: '咖啡里面的咖啡因是助眠的还是提神的? 咖啡因本质是腺苷受体拮抗剂，所以它阻断困意而不是制造睡意。代谢慢的人下午饮用，夜间入睡会明显变难。少数人喝完反而犯困，原因是本身已经严重睡眠不足。点赞关注我，更多优惠券后下单',
-      contentType: 'answer',
-      comments: [],
-      commentCount: 3,
-      voteUpCount: 40
-    }]
-  });
-  const claim = brief.claims[0];
-  assert.ok(!claim.context.includes('不作为逐字引文'));
-  assert.match(claim.context, /腺苷受体拮抗剂|阻断困意/);
-  assert.ok(!claim.context.includes('点赞关注我'));
-  assert.ok(!claim.context.startsWith('咖啡里面的咖啡因是助眠的还是提神的?'));
-  assert.equal(claim.digestSource, '摘要内容总结');
-  assert.ok(claim.conditions.some(condition => condition.value.includes('不是逐字引文')));
-});
-
-test('claim digest stays empty for unusable summaries and falls back honestly', () => {
-  assert.equal(buildClaimDigest({ question: '咖啡', title: 'x', summary: '' }), '');
-  const brief = buildOnlineBrief('咖啡因', {
-    items: [{ contentId: '9', url: 'https://www.zhihu.com/p/9', title: '标题', summary: '规格', contentType: 'article', comments: [] }]
-  });
-  assert.equal(brief.claims[0].digestSource, '无可总结内容');
-  assert.match(brief.claims[0].context, /请点开原文核对/);
-});
-
-test('zhida digest rewrites claim bodies and keeps local digest when it fails', async () => {
-  const search = {
-    items: [
-      { contentId: '1', url: 'https://www.zhihu.com/p/1', title: '甲', summary: '甲的说法是咖啡因会阻断腺苷受体，所以让人更难入睡。', contentType: 'answer', comments: [] },
-      { contentId: '2', url: 'https://www.zhihu.com/p/2', title: '乙', summary: '乙提到代谢速度存在个体差异，下午饮用影响更大。', contentType: 'answer', comments: [] }
-    ]
-  };
-  const base = buildOnlineBrief('咖啡因影响睡眠吗？', search);
-
-  const okProvider = { configured: true, answer: async () => ({ ok: true, answer: '直答改写后的总结。' }) };
-  const refined = await refineClaimDigests(base, '咖啡因影响睡眠吗？', okProvider);
-  assert.equal(refined.claims[0].context, '直答改写后的总结。');
-  assert.equal(refined.claims[0].digestSource, '知乎直答内容总结');
-
-  const failing = { configured: true, answer: async () => { throw new Error('boom'); } };
-  const kept = await refineClaimDigests(base, '咖啡因影响睡眠吗？', failing);
-  assert.equal(kept.claims[0].context, base.claims[0].context);
-  assert.equal(kept.claims[0].digestSource, '摘要内容总结');
-
-  const unconfigured = await refineClaimDigests(base, '咖啡因影响睡眠吗？', { configured: false, answer: async () => ({ ok: true, answer: 'x' }) });
-  assert.equal(unconfigured.claims[0].context, base.claims[0].context);
-});

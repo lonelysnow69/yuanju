@@ -170,7 +170,7 @@ export function FunSearchScene({ question, setQuestion, loading, stage, brief, a
               return (
                 <article key={claim.id} className="fun-classic-scroll" style={{ '--scroll-index': index, '--scroll-window-y': `${32 + (index % 4) * 10}%` } as React.CSSProperties}>
                   <span className="fun-scroll-roller left" /><span className="fun-scroll-roller right" />
-                  <div className="fun-scroll-paper">
+                  <div className="fun-scroll-paper" data-scroll-layout="content-before-actions">
                     <span className="fun-scroll-number">卷 {String(index + 1).padStart(2, '0')}</span>
                     <h2>{claim.title}</h2>
                     <p>{claim.context}</p>

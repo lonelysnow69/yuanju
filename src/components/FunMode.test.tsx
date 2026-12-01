@@ -30,6 +30,8 @@ describe('FunSearchScene scroll flight', () => {
 
     expect(briefRegion).toHaveAttribute('data-scroll-flight-run', '0');
     expect(briefRegion).not.toHaveClass('fun-scrolls-emerging');
+    expect(briefRegion.querySelectorAll('[data-scroll-layout="content-before-actions"]')).toHaveLength(initialBrief.claims.length);
+    expect(briefRegion.querySelector('.fun-scroll-paper p')?.nextElementSibling).toHaveClass('fun-scroll-foot');
     fireEvent.click(screen.getByRole('button', { name: '启塔寻卷' }));
     rerender(<FunSearchScene {...props} loading brief={nextBrief} />);
     rerender(<FunSearchScene {...props} loading={false} brief={nextBrief} />);

@@ -47,8 +47,10 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '使用说明' }));
     const minimalGuide = screen.getByRole('dialog', { name: '如何使用原据' });
     expect(minimalGuide).toHaveAttribute('data-visual-mode', 'minimal');
-    expect(within(minimalGuide).getByText('生成简报')).toBeInTheDocument();
-    expect(within(minimalGuide).getByText('核对来源')).toBeInTheDocument();
+    expect(within(minimalGuide).getByText(/搜索 · 生成简报/)).toBeInTheDocument();
+    expect(within(minimalGuide).getByText(/断言卡 · 核对依据/)).toBeInTheDocument();
+    expect(within(minimalGuide).getByText(/关键词探索 · 拆解问题/)).toBeInTheDocument();
+    expect(within(minimalGuide).getByText(/我的 · 收藏与热榜/)).toBeInTheDocument();
     expect(within(minimalGuide).queryByText(/筑塔寻脉 · 拆解问题/)).not.toBeInTheDocument();
     fireEvent.click(within(minimalGuide).getByRole('button', { name: '关闭使用说明' }));
 
@@ -59,7 +61,7 @@ describe('App', () => {
     expect(within(funGuide).getByText(/问道塔 · 寻找典籍/)).toBeInTheDocument();
     expect(within(funGuide).getByText(/筑塔寻脉 · 拆解问题/)).toBeInTheDocument();
     expect(within(funGuide).getByText(/九霄问榜 · 发现问题/)).toBeInTheDocument();
-    expect(within(funGuide).queryByText('核对来源')).not.toBeInTheDocument();
+    expect(within(funGuide).queryByText(/断言卡 · 核对依据/)).not.toBeInTheDocument();
   });
 
   it('shows live speech, scroll briefs and the elder AI control in fun search mode', () => {

@@ -5,6 +5,7 @@ import {
   CircleHelp,
   FileSearch,
   LibraryBig,
+  Network,
   SearchCheck,
   Sparkles,
   TowerControl,
@@ -52,24 +53,24 @@ const funSections = [
 
 const minimalSections = [
   {
-    title: '生成简报',
+    title: '搜索 · 生成简报',
     icon: FileSearch,
-    steps: ['在搜索框输入问题，点击「生成简报」', '查看回答标题、作者、摘要和资料状态']
+    steps: ['输入具体问题，点「生成简报」，也可点「猜你想问」', '看顶部来源数、断言数和状态统计', '用关注点标签切换，先看哪一类说法']
   },
   {
-    title: '核对来源',
+    title: '断言卡 · 核对依据',
     icon: SearchCheck,
-    steps: ['点击「查看依据」核对条件与原文位置', '点击「阅览原帖」返回知乎原内容']
+    steps: ['状态为原文陈述可当引文；简报归纳需回原帖找原句', '适配度看贴合度；可信度按可用指标折算', '点「查看依据」核对条件，再点「打开知乎原始来源」']
   },
   {
-    title: 'AI 总结',
-    icon: Sparkles,
-    steps: ['打开「AI总结」，归纳共同观点与分歧', '重要结论仍需结合依据和原帖核对']
+    title: '关键词探索 · 拆解问题',
+    icon: Network,
+    steps: ['输入根关键词「新建探索树」，选子词继续往下长', '单击节点看完整路径关联的帖子，可自定义下一层子词', '节点可隐藏、展现、删除子树；滚轮缩放画布']
   },
   {
-    title: '收藏与记录',
+    title: '我的 · 收藏与热榜',
     icon: Bookmark,
-    steps: ['收藏需要保留的内容', '从「我的」查看搜索记录、收藏和关注']
+    steps: ['收藏断言，在「我的」查看收藏、记录与关注', '关注的作者有更新时，下次打开会提醒', '去「热门探索」点一条问题，会自动带入搜索']
   }
 ];
 
@@ -102,7 +103,7 @@ export function UsageGuideDialog({ open, onOpenChange, visualMode, page }: Usage
             </div>
             <DialogPrimitive.Title className={cn('mt-5 text-2xl font-semibold tracking-tight sm:text-3xl', isFun && 'font-serif text-amber-100')}>如何使用{isFun ? '问塔' : '原据'}</DialogPrimitive.Title>
             <DialogPrimitive.Description id="usage-guide-description" className={cn('mt-2 text-base leading-7', isFun ? 'text-amber-100/65' : 'text-slate-600')}>
-              提出问题，查看知乎资料，再回到原帖核对。下面只展示当前模式的操作方法。
+              {isFun ? '提出问题，查看知乎资料，再回到原帖核对。下面只展示当前模式的操作方法。' : '提出一个问题，查看知乎资料，再回到原帖核对。下面只说明简约模式的操作方法。'}
             </DialogPrimitive.Description>
           </div>
 
@@ -122,7 +123,10 @@ export function UsageGuideDialog({ open, onOpenChange, visualMode, page }: Usage
 
           <div className={cn('mt-5 flex items-start gap-3 rounded-2xl px-4 py-3 text-sm leading-6', isFun ? 'bg-amber-300/10 text-amber-100/75' : 'bg-indigo-50 text-indigo-900')}>
             <BookOpenText className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>{isFun ? '推荐顺序：问道塔寻卷 → 筑塔寻脉拆词 → 双击塔层读原帖。' : '推荐顺序：生成简报 → 查看依据 → 阅览原帖；AI 总结仅作辅助。'}</p>
+            <div className={cn(!isFun && 'space-y-1.5')}>
+              <p>{isFun ? '推荐顺序：问道塔寻卷 → 筑塔寻脉拆词 → 双击塔层读原帖。' : '推荐顺序：生成简报 → 看状态与依据 → 打开原帖核对 → 关键词拆词 → 需要时再问 AI 助手。'}</p>
+              {!isFun && <p className="text-indigo-900/75">四种状态：<strong className="font-semibold">原文陈述</strong>可引用，<strong className="font-semibold">简报归纳</strong>需回原句，<strong className="font-semibold">资料未说明</strong>是缺口，<strong className="font-semibold">依据待核实</strong>是线索。</p>}
+            </div>
           </div>
 
           <DialogPrimitive.Close className={cn('absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full transition focus:outline-none focus:ring-2', isFun ? 'bg-white/5 text-amber-100/70 hover:bg-white/10 hover:text-amber-50 focus:ring-amber-300/40' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-950 focus:ring-indigo-300')}>

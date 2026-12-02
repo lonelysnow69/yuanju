@@ -9,23 +9,15 @@ const root = path.resolve(import.meta.dirname, '..');
 const outDir = path.join(root, '.runtime', 'aiworks-package');
 const zipPath = path.join(root, '.runtime', 'yuanju-aiworks.zip');
 
+// 交付包里只放「运行时真正需要的东西」：服务端、数据、已经构建好的前端产物。
+// 前端在本地构建好再打包，平台侧不需要再装 400 个依赖，构建几乎必然成功。
 const INCLUDE = [
-  'index.html',
   'package.json',
-  'package-lock.json',
-  'vite.config.mts',
-  'tsconfig.json',
-  'postcss.config.js',
-  'tailwind.config.js',
-  'components.json',
-  '.env.example',
-  'src',
   'server',
   'data',
   'public',
   'dist',
-  '.gitignore',
-  'README.md'
+  '.env.example'
 ];
 
 function readEnvFile() {
@@ -95,22 +87,24 @@ patchFile('server/index.js', [
   [/const HOST = process\.env\.HOST \|\| '::';/, "const HOST = '0.0.0.0';"]
 ]);
 
-// 4) 后端独立清单：证明后端依赖闭包（后端只依赖 Node 内置模块）。
-fs.writeFileSync(path.join(outDir, 'server', 'package.json'), `${JSON.stringify({
-  name: 'qian-ti-server',
-  version: '0.1.0',
-  private: true,
-  description: '前提 / 原据：知乎简报服务端（仅使用 Node 内置模块）',
-  main: 'index.js',
-  engines: { node: '>=20' }
-}, null, 2)}\n`, 'utf8');
+// 4) 后端零外部依赖：不需要单独的 package.json，避免平台把 server/ 当成第二个项目。
 
-// 5) 固定 Node 主版本，避免构建环境漂移。
+// 5) 交付清单：前端产物已经预构建，平台侧的 install/build 只要「不失败」。
 const manifestPath = path.join(outDir, 'package.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-manifest.engines = { ...(manifest.engines || {}), node: '>=20' };
-manifest.scripts.build = 'vite build';
-fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+fs.writeFileSync(manifestPath, `${JSON.stringify({
+  name: manifest.name,
+  version: manifest.version,
+  private: true,
+  description: manifest.description,
+  scripts: {
+    build: 'node -e "console.log(\'dist is prebuilt\')"',
+    start: 'node server/index.js'
+  },
+  dependencies: {},
+  devDependencies: {},
+  engines: { node: '>=20' }
+}, null, 2)}\n`, 'utf8');
 
 // 6) 交付用的运行时配置（评委打开就能用，赛后请立刻轮换 Access Secret）。
 const env = readEnvFile();

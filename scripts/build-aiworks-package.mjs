@@ -150,7 +150,64 @@ function env() {
 module.exports = { env, readConfig };
 `.replace("const fs = 'node:fs';", "const fs = require('node:fs');"), 'utf8');
 
-// 7) 打包。平台会拒绝反斜杠路径（错误码 8「部署包包含非法路径」），
+// 7) 平台要求的部署描述符。缺了它们平台会直接拒包：
+//    「_tmp 必须至少包含 frontend.deploy.json 或 backend.deploy.json」。
+const deploySteps = [
+  { Name: '安装构建依赖', Command: 'npm install --ignore-scripts' },
+  { Name: '校验预构建产物', Command: 'test -d dist && test -d data/cases' },
+  { Name: '安装生产依赖', Command: 'npm install --omit=dev --ignore-scripts' },
+  {
+    Name: '验证运行时交付',
+    Command: 'chmod +x scf_bootstrap && test -f server/index.js && test -f cloudbaserc.json && cat package.json && cat cloudbaserc.json'
+  },
+  { Name: '验证 CloudBase CLI', Command: 'tcb --version' },
+  {
+    Name: '部署云函数',
+    Command: 'tcb login --apiKeyId "$API_SECRET_ID" --apiKey "$API_SECRET_KEY" --token "$API_TOKEN" && tcb fn deploy ${functionName} --dir . --force -e "$CLOUDBASE_ENV_ID" --httpFn --yes'
+  }
+];
+
+fs.mkdirSync(path.join(outDir, '_tmp'), { recursive: true });
+fs.writeFileSync(path.join(outDir, '_tmp', 'backend.deploy.json'), `${JSON.stringify({
+  SchemaVersion: '1.1.0',
+  Runtime: 'node',
+  NodeVersion: '20',
+  InstallDependencies: true,
+  Routes: ['/'],
+  Env: [],
+  CustomSteps: deploySteps
+}, null, 2)}\n`, 'utf8');
+
+// 云函数默认 3 秒超时，而一次真实检索要 6 秒；不写 timeout 线上必然 200401。
+fs.writeFileSync(path.join(outDir, 'cloudbaserc.json'), `${JSON.stringify({
+  envId: '{{env.CLOUDBASE_ENV_ID}}',
+  functionRoot: '.',
+  functions: [
+    {
+      name: '{{env.CLOUDBASE_SERVICE_NAME}}',
+      type: 'HTTP',
+      installDependency: true,
+      runtime: 'Nodejs20.19',
+      timeout: 60,
+      memorySize: 256
+    }
+  ]
+}, null, 2)}\n`, 'utf8');
+
+// SCF 的启动脚本必须 LF、无 BOM、可执行位由 CustomSteps 里的 chmod 补齐。
+fs.writeFileSync(path.join(outDir, 'scf_bootstrap'), [
+  '#!/bin/bash',
+  'set -euo pipefail',
+  'export PORT=9000',
+  'export HOST=0.0.0.0',
+  'export HOSTNAME=0.0.0.0',
+  'export NITRO_HOST=0.0.0.0',
+  'export NITRO_PORT=9000',
+  'exec node server/index.js',
+  ''
+].join('\n'), 'utf8');
+
+// 8) 打包。平台会拒绝反斜杠路径（错误码 8「部署包包含非法路径」），
 // 所以不能使用 Compress-Archive，必须逐条写入正斜杠条目名。
 fs.rmSync(zipPath, { force: true });
 const zipScript = [

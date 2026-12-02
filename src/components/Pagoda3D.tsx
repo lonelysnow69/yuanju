@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import pagodaModelUrl from '@/assets/models/celestial-pagoda.glb?url';
+// 云函数单次响应上限 6MB，模型 6.42MB 会被截断（线上表现为塔不显示），因此拆成两段在前端合并。
+const PAGODA_PART_FILES = ['pagoda/parts/celestial-pagoda.p0.bin', 'pagoda/parts/celestial-pagoda.p1.bin'];
 import { cn } from '@/lib/utils';
 
 type PagodaRotation = { x: number; y: number };
@@ -100,6 +101,15 @@ function revealLibraryDetails(model: THREE.Object3D, compact: boolean) {
   });
 }
 
+async function fetchPagodaModel() {
+  const chunks = await Promise.all(PAGODA_PART_FILES.map(async file => {
+    const response = await fetch(new URL(file, document.baseURI).href);
+    if (!response.ok) throw new Error(`pagoda part ${response.status}`);
+    return response.arrayBuffer();
+  }));
+  return new Blob(chunks).arrayBuffer();
+}
+
 function loadPagodaTemplate() {
   if (pagodaTemplatePromise) return pagodaTemplatePromise;
   pagodaTemplatePromise = new Promise((resolve, reject) => {
@@ -107,12 +117,15 @@ function loadPagodaTemplate() {
     draco.setDecoderPath(new URL('draco/', document.baseURI).href);
     const loader = new GLTFLoader();
     loader.setDRACOLoader(draco);
-    loader.load(
-      pagodaModelUrl,
-      gltf => { draco.dispose(); resolve(gltf.scene); },
-      undefined,
-      error => { draco.dispose(); pagodaTemplatePromise = null; reject(error); }
-    );
+    const fail = (error: unknown) => { draco.dispose(); pagodaTemplatePromise = null; reject(error); };
+    fetchPagodaModel()
+      .then(buffer => loader.parse(
+        buffer,
+        new URL('pagoda/', document.baseURI).href,
+        gltf => { draco.dispose(); resolve(gltf.scene); },
+        fail
+      ))
+      .catch(fail);
   });
   return pagodaTemplatePromise;
 }

@@ -15,7 +15,6 @@ const INCLUDE = [
   'package.json',
   'server',
   'data',
-  'public',
   'dist',
   '.env.example'
 ];
@@ -151,9 +150,21 @@ function env() {
 module.exports = { env, readConfig };
 `.replace("const fs = 'node:fs';", "const fs = require('node:fs');"), 'utf8');
 
-// 7) 打包。
+// 7) 打包。平台会拒绝反斜杠路径（错误码 8「部署包包含非法路径」），
+// 所以不能使用 Compress-Archive，必须逐条写入正斜杠条目名。
 fs.rmSync(zipPath, { force: true });
-execFileSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${outDir}\\*' -DestinationPath '${zipPath}' -Force`], { stdio: 'inherit' });
+const zipScript = [
+  `Add-Type -AssemblyName System.IO.Compression.FileSystem`,
+  `$src = '${outDir}'`,
+  `$zip = '${zipPath}'`,
+  `$archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')`,
+  `Get-ChildItem -Path $src -Recurse -File | ForEach-Object {`,
+  `  $rel = $_.FullName.Substring($src.Length + 1).Replace('\\', '/')`,
+  `  [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $_.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal)`,
+  `}`,
+  `$archive.Dispose()`
+].join('\n');
+execFileSync('powershell.exe', ['-NoProfile', '-Command', zipScript], { stdio: 'inherit' });
 
 const size = (fs.statSync(zipPath).size / 1024 / 1024).toFixed(1);
 console.log(`package: ${outDir}`);

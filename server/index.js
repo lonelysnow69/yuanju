@@ -1,4 +1,4 @@
-﻿const http = require('node:http');
+const http = require('node:http');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,6 +9,7 @@ const { createZhihuProvider } = require('./zhihu/provider');
 const { buildLiveMetrics, feedbackBenchmarks } = require('./zhihu/feedback');
 const { createZhidaProvider } = require('./zhihu/answer');
 const { buildClaimDigest, digestFallback, hasUnsupportedNumbers } = require('./digest');
+const { createOAuthClient, readOAuthConfig } = require('./auth/zhihu-oauth');
 
 
 const ROOT = path.resolve(__dirname, '..');
@@ -24,6 +25,48 @@ const PRESET_QUESTION = '只带一支镜头，怎么选？';
 const exploreStore = createExploreStore();
 const defaultZhihuProvider = createZhihuProvider();
 const defaultZhidaProvider = createZhidaProvider();
+const defaultOAuthClient = createOAuthClient();
+const OAUTH_STATE_COOKIE = 'qt_zhihu_state';
+const OAUTH_SESSION_COOKIE = 'qt_zhihu_sid';
+
+function readCookie(req, name) {
+  const header = String(req.headers.cookie || '');
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=');
+    if (index <= 0) continue;
+    if (part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim());
+  }
+  return '';
+}
+
+function oauthCookie(req, name, value, maxAge) {
+  const secure = /^https/i.test(String(req.headers['x-forwarded-proto'] || '')) ||
+    /^https/i.test(String(req.headers.origin || ''));
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+}
+
+function redirect(res, location, cookies = []) {
+  const headers = { Location: location, 'Cache-Control': 'no-store' };
+  if (cookies.length) headers['Set-Cookie'] = cookies;
+  res.writeHead(302, headers);
+  res.end();
+}
+
+async function handleZhihuCallback(req, res, url, oauthClient) {
+  const state = url.searchParams.get('state') || '';
+  const stateCookie = readCookie(req, OAUTH_STATE_COOKIE);
+  const code = url.searchParams.get('authorization_code') || url.searchParams.get('code') || '';
+  const clearState = oauthCookie(req, OAUTH_STATE_COOKIE, '', 0);
+  if (!state || state !== stateCookie || !oauthClient.verifyState(state)) {
+    return redirect(res, '/?zhihu_login=invalid_state', [clearState]);
+  }
+  if (!code) return redirect(res, '/?zhihu_login=denied', [clearState]);
+  const token = await oauthClient.exchangeCode(code);
+  if (!token.ok) return redirect(res, `/?zhihu_login=${encodeURIComponent(token.code)}`, [clearState]);
+  const profile = await oauthClient.fetchProfile(token.accessToken);
+  const sessionId = oauthClient.putSession(profile);
+  return redirect(res, '/?zhihu_login=ok', [clearState, oauthCookie(req, OAUTH_SESSION_COOKIE, sessionId, 3600)]);
+}
 
 function isSpaRoute(pathname) {
   return pathname === '/' || pathname === '/explore' || pathname === '/keyword-explore' || pathname === '/brief';
@@ -487,6 +530,7 @@ function createServer(options = {}) {
   const activeExploreStore = options.exploreStore || exploreStore;
   const zhihuProvider = options.zhihuProvider || defaultZhihuProvider;
   const zhidaProvider = options.zhidaProvider || defaultZhidaProvider;
+  const oauthClient = options.oauthClient || defaultOAuthClient;
 
   return http.createServer((req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -499,6 +543,42 @@ function createServer(options = {}) {
       });
     }
     if (url.pathname === '/api/integrations/zhihu') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
+    if (url.pathname === '/api/auth/zhihu/status' && req.method === 'GET') {
+      const session = oauthClient.readSession(readCookie(req, OAUTH_SESSION_COOKIE));
+      return sendJson(res, 200, {
+        ok: true,
+        configured: oauthClient.config.configured,
+        login: session ? { loggedIn: true, profile: session.profile } : { loggedIn: false, profile: null }
+      });
+    }
+    if (url.pathname === '/api/auth/zhihu/start' && req.method === 'GET') {
+      if (!oauthClient.config.configured) {
+        return sendJson(res, 503, {
+          ok: false,
+          code: 'OAUTH_NOT_CONFIGURED',
+          message: '尚未配置知乎 OAuth：需要 app_id、app_key 与回调地址。'
+        });
+      }
+      const state = oauthClient.issueState();
+      return redirect(res, oauthClient.buildAuthorizeUrl(state), [oauthCookie(req, OAUTH_STATE_COOKIE, state, 600)]);
+    }
+    if (url.pathname === '/api/auth/zhihu/callback' && req.method === 'GET') {
+      handleZhihuCallback(req, res, url, oauthClient).catch(() => {
+        if (!res.headersSent) redirect(res, '/?zhihu_login=failed');
+      });
+      return;
+    }
+    if (url.pathname === '/api/auth/zhihu/logout' && req.method === 'POST') {
+      oauthClient.dropSession(readCookie(req, OAUTH_SESSION_COOKIE));
+      const payload = JSON.stringify({ ok: true });
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Length': Buffer.byteLength(payload),
+        'Set-Cookie': oauthCookie(req, OAUTH_SESSION_COOKIE, '', 0)
+      });
+      return res.end(payload);
+    }
     if (url.pathname === '/api/cases') return sendJson(res, 200, readCases());
     if (url.pathname === '/api/explore' && req.method === 'GET') return sendJson(res, 200, activeExploreStore.getBoards());
     if (url.pathname === '/api/explore' && req.method !== 'GET') return sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
@@ -611,4 +691,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildAiChatReply, buildAiSummary, buildBrief, buildClaimDigest, buildOnlineBrief, contextualChatQuestion, clearDigestCache, createServer, exploreStore, generateBrief, getLanAddresses, hasUnsupportedNumbers, isSpaRoute, mimeFor, plainDigest, readCases, refineClaimDigests, PRESET_QUESTION };
+module.exports = { buildAiChatReply, buildAiSummary, buildBrief, buildClaimDigest, buildOnlineBrief, contextualChatQuestion, createOAuthClient, clearDigestCache, createServer, exploreStore, generateBrief, getLanAddresses, hasUnsupportedNumbers, isSpaRoute, mimeFor, plainDigest, readCases, readOAuthConfig, refineClaimDigests, PRESET_QUESTION };

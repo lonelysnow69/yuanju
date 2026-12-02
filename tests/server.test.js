@@ -1,9 +1,9 @@
-﻿const test = require('node:test');
+const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildAiChatReply, buildAiSummary, buildBrief, buildClaimDigest, buildOnlineBrief, clearDigestCache, contextualChatQuestion, getLanAddresses, isSpaRoute, mimeFor, parseBatchDigests, readCases, refineClaimDigests, PRESET_QUESTION } = require('../server/index');
+const { buildAiChatReply, buildAiSummary, buildBrief, buildClaimDigest, buildOnlineBrief, clearDigestCache, contextualChatQuestion, createOAuthClient, getLanAddresses, isSpaRoute, mimeFor, parseBatchDigests, readCases, refineClaimDigests, PRESET_QUESTION } = require('../server/index');
 const { createExploreStore } = require('../server/explore');
 
 test('fixed case returns a preset brief', () => {
@@ -374,3 +374,108 @@ test('claim digest stays within the card budget and drops the disclaimer', () =>
   assert.doesNotMatch(brief.claims[0].context, /这是知乎开放平台返回的搜索摘要/);
   assert.match(brief.claims[0].conditions.map(item => item.value).join(' '), /内容总结/);
 });
+
+function listenOn(server) {
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+}
+
+function httpGet(port, pathname, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const request = require('node:http').request({ host: '127.0.0.1', port, path: pathname, method: 'GET', headers }, response => {
+      let data = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { data += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, raw: data }));
+    });
+    request.on('error', reject);
+    request.end();
+  });
+}
+
+function cookieFrom(headers, name) {
+  const raw = [].concat(headers['set-cookie'] || []).find(item => item.startsWith(`${name}=`));
+  return raw ? raw.split(';')[0] : '';
+}
+
+const OAUTH_CONFIG = { appId: '100', appKey: 'secret', redirectUri: 'https://demo.example/api/auth/zhihu/callback', profileUrl: 'https://openapi.zhihu.com/user', configured: true };
+
+test('zhihu oauth reports itself unconfigured without credentials', async t => {
+  const { createServer } = require('../server/index');
+  const server = createServer({ oauthClient: createOAuthClient({ config: { appId: '', appKey: '', redirectUri: '', profileUrl: '', configured: false } }) });
+  const port = await listenOn(server);
+  t.after(() => server.close());
+
+  const status = await httpGet(port, '/api/auth/zhihu/status');
+  assert.equal(status.status, 200);
+  assert.equal(JSON.parse(status.raw).configured, false);
+
+  const start = await httpGet(port, '/api/auth/zhihu/start');
+  assert.equal(start.status, 503);
+  assert.equal(JSON.parse(start.raw).code, 'OAUTH_NOT_CONFIGURED');
+});
+
+test('zhihu oauth start redirects to the authorize page with a signed state cookie', async t => {
+  const { createServer } = require('../server/index');
+  const server = createServer({ oauthClient: createOAuthClient({ config: OAUTH_CONFIG }) });
+  const port = await listenOn(server);
+  t.after(() => server.close());
+
+  const response = await httpGet(port, '/api/auth/zhihu/start');
+  assert.equal(response.status, 302);
+  const location = new URL(response.headers.location);
+  assert.equal(location.origin + location.pathname, 'https://openapi.zhihu.com/authorize');
+  assert.equal(location.searchParams.get('app_id'), '100');
+  assert.equal(location.searchParams.get('response_type'), 'code');
+  assert.equal(location.searchParams.get('redirect_uri'), OAUTH_CONFIG.redirectUri);
+  const state = location.searchParams.get('state');
+  assert.ok(state && state.includes('.'));
+  assert.match(cookieFrom(response.headers, 'qt_zhihu_state'), new RegExp(`qt_zhihu_state=${state.split('.')[0]}`));
+});
+
+test('zhihu oauth callback rejects a forged state', async t => {
+  const { createServer } = require('../server/index');
+  const server = createServer({ oauthClient: createOAuthClient({ config: OAUTH_CONFIG }) });
+  const port = await listenOn(server);
+  t.after(() => server.close());
+
+  const response = await httpGet(port, '/api/auth/zhihu/callback?state=forged.signature&authorization_code=abc', { cookie: 'qt_zhihu_state=forged.signature' });
+  assert.equal(response.status, 302);
+  assert.match(response.headers.location, /zhihu_login=invalid_state/);
+});
+
+test('zhihu oauth callback exchanges the code and keeps a server-side session', async t => {
+  const { createServer } = require('../server/index');
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, body: init.body || '' });
+    if (String(url).startsWith('https://openapi.zhihu.com/access_token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'zhihu-token', token_type: 'Bearer', expires_in: 3600 }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ id: 'zhihu-user', name: '测试用户', avatar_url: 'https://pic.example/a.png' }) };
+  };
+  const server = createServer({ oauthClient: createOAuthClient({ config: OAUTH_CONFIG, fetchImpl }) });
+  const port = await listenOn(server);
+  t.after(() => server.close());
+
+  const start = await httpGet(port, '/api/auth/zhihu/start');
+  const stateCookie = cookieFrom(start.headers, 'qt_zhihu_state');
+  const state = new URL(start.headers.location).searchParams.get('state');
+  const callback = await httpGet(port, `/api/auth/zhihu/callback?state=${encodeURIComponent(state)}&authorization_code=code-123`, { cookie: stateCookie });
+  assert.equal(callback.status, 302);
+  assert.match(callback.headers.location, /zhihu_login=ok/);
+
+  const tokenCall = calls.find(call => call.url === 'https://openapi.zhihu.com/access_token');
+  const body = new URLSearchParams(tokenCall.body);
+  assert.equal(body.get('grant_type'), 'authorization_code');
+  assert.equal(body.get('code'), 'code-123');
+  assert.equal(body.get('redirect_uri'), OAUTH_CONFIG.redirectUri);
+  assert.ok(!String(callback.headers.location).includes('zhihu-token'), '令牌不应出现在重定向地址里');
+
+  const sessionCookie = cookieFrom(callback.headers, 'qt_zhihu_sid');
+  const status = await httpGet(port, '/api/auth/zhihu/status', { cookie: sessionCookie });
+  const payload = JSON.parse(status.raw);
+  assert.equal(payload.login.loggedIn, true);
+  assert.equal(payload.login.profile.name, '测试用户');
+  assert.ok(!status.raw.includes('zhihu-token'), '响应里不应泄露 access_token');
+});
+

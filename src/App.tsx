@@ -37,6 +37,7 @@ import { KeywordExplorer } from '@/components/KeywordExplorer';
 import { AiAssistantPanel } from '@/components/AiAssistantPanel';
 import { FunExploreScene, FunKeywordScene, FunSearchScene } from '@/components/FunMode';
 import { UsageGuideDialog } from '@/components/UsageGuideDialog';
+import { ZhihuLogin } from '@/components/ZhihuLogin';
 import { cn } from '@/lib/utils';
 import {
   BriefClaim,
@@ -640,6 +641,7 @@ function App() {
           </div>
           <div className="flex items-center justify-self-end gap-1">
             <Button variant="ghost" size="sm" aria-label="使用说明" className="h-11 rounded-xl px-3 text-sm font-semibold sm:px-4" onClick={() => setUsageGuideOpen(true)}><CircleHelp className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden lg:inline">说明</span></Button>
+            <ZhihuLogin />
             <Button variant="ghost" size="sm" aria-label={`${profileLabel}${savedCount || ''}`} className="relative h-11 rounded-xl px-3 text-sm font-semibold sm:px-4 sm:text-base" onClick={() => setProfileOpen(true)}><UserRound className="h-[1.1rem] w-[1.1rem] sm:mr-2" /><span className="hidden sm:inline">{profileLabel}</span>{savedCount > 0 && <span data-testid="profile-action-count" className="ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[11px] text-white">{savedCount}</span>}</Button>
           </div>
         </div>

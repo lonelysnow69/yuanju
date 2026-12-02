@@ -384,6 +384,8 @@ function buildOnlineBrief(question, searchResult) {
  * 直答不可用、超时、跑题或凭空补数字时保留本地压缩结果，绝不让卡片退回固定说明文案。
  */
 const DIGEST_MAX_LENGTH = 96;
+// 知乎直答每人每天只有 100 次，一次问题最多改写两条，其余走本地摘要，留给更多评委试用。
+const DIGEST_CLAIM_LIMIT = 2;
 const DIGEST_CONCURRENCY = 2;
 const DIGEST_TIMEOUT_MS = 12_000;
 const DIGEST_CACHE_TTL = 30 * 60 * 1000;
@@ -474,7 +476,7 @@ async function refineOneDigest(claim, question, zhidaProvider) {
 async function refineClaimDigests(brief, question, zhidaProvider) {
   if (!zhidaProvider || typeof zhidaProvider.answer !== 'function' || zhidaProvider.configured !== true) return brief;
   // 直答限流是按分钟算的，六条容易后三条全部失败；只改前四条，其余保留本地压缩。
-  const claims = brief.claims.slice(0, 4);
+  const claims = brief.claims.slice(0, DIGEST_CLAIM_LIMIT);
   const refined = new Array(claims.length);
   let cursor = 0;
   const workers = Array.from({ length: Math.min(DIGEST_CONCURRENCY, claims.length) }, async () => {

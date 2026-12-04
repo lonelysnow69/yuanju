@@ -7,3 +7,5 @@ coverage/
 .env.*
 !.env.example
 dist-standalone/
+
+docs/video/

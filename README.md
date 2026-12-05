@@ -56,7 +56,7 @@ tests/              服务端 node --test + 前端 vitest
 data/               内置案例与榜单种子数据
 pagoda/ characters/ Blender 模型与构建脚本（七层塔、人物）
 scripts/            打包、部署产物、文档生成脚本
-docs/               演示稿、技术说明、历史文档（docs/archive 为早期方案与执行单）
+docs/               演示视频文案
 ```
 
 ## 本地运行
